@@ -15,6 +15,7 @@ import type {
   TraceEvent,
 } from "../../../src/techfile/models";
 import type { DetachedSignatureEnvelope } from "../../../src/techfile/signing";
+import { SAMPLE_TRACES_JSONL } from "../../../src/techfile/sampleData";
 import { EXTRA_PRESETS, type TracePreset } from "../presets";
 import { buildLiveMarkdownPreview } from "../markdownPreview";
 
@@ -182,21 +183,37 @@ export function useTracePipeline({
 
   useEffect(() => {
     (async () => {
+      let preset: TracePreset = {
+        id: "default-sample",
+        label: "Default Sample Traces",
+        systemName: "Demo High-Risk AI System",
+        systemVersion: "1.0.0",
+        provider: "Cloud Dynasty Labs",
+        intendedPurpose:
+          "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support.",
+        tracesText: SAMPLE_TRACES_JSONL,
+      };
       try {
-        const res = await fetch("/api/sample");
-        if (!res.ok) throw new Error("Failed to load sample traces");
-        const data = await res.json();
-        const preset: TracePreset = {
-          id: "default-sample",
-          label: "Default Sample Traces",
-          systemName: data.defaults?.systemName ?? "Demo High-Risk AI System",
-          systemVersion: data.defaults?.systemVersion ?? "1.0.0",
-          provider: data.defaults?.provider ?? "Cloud Dynasty Labs",
-          intendedPurpose:
-            data.defaults?.intendedPurpose ??
-            "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support.",
-          tracesText: data.tracesText ?? "",
-        };
+        const res = await fetch("/api/v1/sample");
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data?.tracesText === "string" && data.tracesText.trim()) {
+            preset = {
+              id: "default-sample",
+              label: "Default Sample Traces",
+              systemName: data.defaults?.systemName ?? preset.systemName,
+              systemVersion: data.defaults?.systemVersion ?? preset.systemVersion,
+              provider: data.defaults?.provider ?? preset.provider,
+              intendedPurpose: data.defaults?.intendedPurpose ?? preset.intendedPurpose,
+              tracesText: data.tracesText,
+            };
+          }
+        }
+      } catch {
+        // Gracefully fall back to bundled SAMPLE_TRACES_JSONL for offline/demo resilience
+      }
+
+      try {
         setDefaultPreset(preset);
         setSystemName(preset.systemName);
         setSystemVersion(preset.systemVersion);

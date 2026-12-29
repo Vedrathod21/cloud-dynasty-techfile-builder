@@ -71,5 +71,18 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   app.use("/api/v1", apiRouter);
   app.use("/api", apiRouter);
 
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      console.error("[TECHFILE API ERROR]", err);
+      if (res.headersSent) return;
+      res.status(500).json({ error: "Internal API error." });
+    }
+  );
+
   return app;
 }
