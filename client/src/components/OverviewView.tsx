@@ -25,6 +25,19 @@ import type {
   SignatureVerificationResult,
 } from "../../../src/techfile/signing";
 import type { LocalSystemWorkspace } from "../workspaceStore";
+import { CloudDynastyEmblem } from "./CloudDynastyEmblem";
+import celestialHorizonImg from "../../../src/assets/images/cd_celestial_horizon_1798545963246.jpg";
+import lightRealmHorizonImg from "../../../src/assets/images/cd_light_realm_horizon_1798545965311.jpg";
+
+const SEVEN_PILLARS: Array<{ num: string; title: string; subtitle: string; target?: "pipeline" | "evidence" | "risk" | "file" }> = [
+  { num: "01", title: "The Entrance", subtitle: "Sovereign identity & founding context" },
+  { num: "02", title: "The Identity", subtitle: "Annex IV system purpose & DNA", target: "file" },
+  { num: "03", title: "The Empire", subtitle: "Multi-system local workspaces" },
+  { num: "04", title: "The Creation", subtitle: "Trace ingestion & rule mapping", target: "pipeline" },
+  { num: "05", title: "The Vision", subtitle: "Clarity beyond regulatory horizons", target: "file" },
+  { num: "06", title: "The Legacy", subtitle: "Cryptographic manifests & proofs", target: "evidence" },
+  { num: "07", title: "The Connection", subtitle: "OpenAPI specs & audit exports", target: "risk" },
+];
 
 export interface SavedSnapshot {
   id: string;
@@ -218,65 +231,91 @@ export function OverviewView({
   };
 
   return (
-    <div className="space-y-10">
-      {/* Executive Intro Row */}
-      <section className="flex flex-col justify-between gap-6 border-b border-cd-border pb-8 lg:flex-row lg:items-end">
-        <div className="max-w-2xl">
-          <div className="text-xs text-cd-gold">
-            Cloud Dynasty · Beyond Boundaries. Beyond Time.
+    <div className="cd-reveal space-y-12">
+      {/* 01 · The Entrance — Sovereign Celestial Horizon Banner */}
+      <section className="relative overflow-hidden rounded-[16px] border border-cd-border/80 bg-[#030509] text-[#F4F3EF]">
+        <img
+          src={celestialHorizonImg}
+          alt="Cloud Dynasty celestial twilight horizon"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom opacity-80"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#030509]/92 via-[#080F1D]/72 to-[#030509]/55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C8A96B]/60 to-transparent"
+        />
+
+        <div className="relative z-10 flex flex-col justify-between gap-8 px-7 py-10 sm:px-10 sm:py-12 lg:flex-row lg:items-end">
+          <div className="max-w-2xl">
+            <div className="flex items-center gap-2.5 font-mono text-[11px] tracking-[0.18em] text-[#C8A96B] uppercase">
+              <CloudDynastyEmblem size={18} animated={false} className="text-[#D9E0E8]" />
+              <span>01 · The Entrance</span>
+              <span aria-hidden="true" className="text-[#AAB7C8]/50">·</span>
+              <span className="text-[#D9E0E8]/90">Beyond Boundaries, Beyond Time</span>
+            </div>
+
+            <h1 className="mt-4 font-heading text-4xl font-semibold tracking-tight text-[#F4F3EF] sm:text-5xl">
+              {technicalFile.system_name}
+            </h1>
+            <p className="mt-1.5 font-display text-xl italic text-[#D9E0E8]/90">
+              We were made to redefine infinity.
+            </p>
+            <p className="mt-4 max-w-[66ch] text-sm leading-relaxed text-[#AAB7C8]">
+              {technicalFile.intended_purpose}
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2 font-mono text-xs text-[#D9E0E8]/80 tabular-nums">
+              <span>{technicalFile.file_id}</span>
+              <span aria-hidden="true" className="text-[#AAB7C8]/50">·</span>
+              <span>v{technicalFile.system_version}</span>
+              <span aria-hidden="true" className="text-[#AAB7C8]/50">·</span>
+              <span>format: {ingestionReport.detected_format.toUpperCase()}</span>
+              <span aria-hidden="true" className="text-[#AAB7C8]/50">·</span>
+              <span>
+                {technicalFile.evidence_packet?.redacted ? "Identifiers redacted" : "Raw identifiers"}
+              </span>
+            </div>
           </div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-cd-ivory sm:text-4xl">
-            {technicalFile.system_name}
-          </h1>
-          <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cd-platinum">
-            {technicalFile.intended_purpose}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-xs text-cd-platinum tabular-nums">
-            <span>{technicalFile.file_id}</span>
-            <span aria-hidden="true">·</span>
-            <span>v{technicalFile.system_version}</span>
-            <span aria-hidden="true">·</span>
-            <span>format: {ingestionReport.detected_format.toUpperCase()}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {technicalFile.evidence_packet?.redacted ? "Identifiers redacted" : "Raw identifiers"}
-            </span>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleVerifyIntegrity()}
+              disabled={verifying || !technicalFile.evidence_packet}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#AAB7C8]/30 bg-[#080F1D]/75 px-3.5 py-2 font-nav text-xs font-medium text-[#D9E0E8] whitespace-nowrap backdrop-blur-sm transition-colors hover:border-[#C8A96B] hover:text-[#F4F3EF] disabled:opacity-50"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[#C8A96B]" strokeWidth={1.6} />
+              {verifying ? "Verifying..." : "Verify Integrity"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignManifest()}
+              disabled={signing || !technicalFile.evidence_packet}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#AAB7C8]/30 bg-[#080F1D]/75 px-3.5 py-2 font-nav text-xs font-medium text-[#D9E0E8] whitespace-nowrap backdrop-blur-sm transition-colors hover:border-[#C8A96B] hover:text-[#F4F3EF] disabled:opacity-50"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-[#C8A96B]" strokeWidth={1.6} />
+              {signing ? "Working..." : "Sign (Ed25519)"}
+            </button>
+            <button
+              type="button"
+              onClick={onSaveSnapshot}
+              className="rounded-[10px] border border-[#AAB7C8]/30 bg-[#080F1D]/75 px-3.5 py-2 font-nav text-xs font-medium text-[#D9E0E8] whitespace-nowrap backdrop-blur-sm transition-colors hover:border-[#C8A96B] hover:text-[#F4F3EF]"
+            >
+              Save Snapshot
+            </button>
+            <button
+              type="button"
+              onClick={onJumpToPipeline}
+              className="cd-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap"
+            >
+              Edit Traces
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.7} />
+            </button>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleVerifyIntegrity()}
-            disabled={verifying || !technicalFile.evidence_packet}
-            className="inline-flex items-center gap-1.5 rounded-md border border-cd-border bg-cd-surface px-3.5 py-2 text-xs font-medium text-cd-silver whitespace-nowrap transition-colors hover:border-cd-gold hover:text-cd-ivory disabled:opacity-50"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 text-cd-gold" />
-            {verifying ? "Verifying..." : "Verify Integrity"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSignManifest()}
-            disabled={signing || !technicalFile.evidence_packet}
-            className="inline-flex items-center gap-1.5 rounded-md border border-cd-border bg-cd-surface px-3.5 py-2 text-xs font-medium text-cd-silver whitespace-nowrap transition-colors hover:border-cd-gold hover:text-cd-ivory disabled:opacity-50"
-          >
-            <KeyRound className="h-3.5 w-3.5 text-cd-gold" />
-            {signing ? "Working..." : "Sign (Ed25519)"}
-          </button>
-          <button
-            type="button"
-            onClick={onSaveSnapshot}
-            className="rounded-md border border-cd-border bg-cd-elevated px-3.5 py-2 text-xs font-medium text-cd-silver whitespace-nowrap transition-colors hover:border-cd-gold hover:text-cd-ivory"
-          >
-            Save Snapshot
-          </button>
-          <button
-            type="button"
-            onClick={onJumpToPipeline}
-            className="inline-flex items-center gap-1.5 rounded-md border border-cd-border bg-cd-surface px-3.5 py-2 text-xs font-medium text-cd-ivory whitespace-nowrap transition-colors hover:border-cd-gold"
-          >
-            Edit Traces
-            <ArrowRight className="h-3.5 w-3.5 text-cd-gold" />
-          </button>
         </div>
       </section>
 
@@ -395,69 +434,69 @@ export function OverviewView({
       )}
 
       {/* Primary KPI Strip */}
-      <section className="grid grid-cols-2 divide-y divide-cd-border border-b border-cd-border pb-8 sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+      <section className="cd-glass grid grid-cols-2 divide-y divide-cd-border/70 px-6 py-6 sm:grid-cols-5 sm:divide-x sm:divide-y-0">
         <div className="pb-4 sm:pr-5 sm:pb-0">
-          <div className="text-xs text-cd-platinum">Runtime events</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
+          <div className="font-mono text-[11px] tracking-[0.06em] text-cd-platinum">Runtime events</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
             {totalEvents}
           </div>
-          <div className="mt-1 text-xs text-cd-platinum">
+          <div className="mt-1 text-xs text-cd-muted">
             {ingestionReport.malformed_records} malformed · {ingestionReport.duplicate_count} dup
           </div>
         </div>
         <div className="pb-4 pl-4 sm:px-5 sm:pb-0">
-          <div className="text-xs text-cd-platinum">Ingestion quality</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
+          <div className="font-mono text-[11px] tracking-[0.06em] text-cd-platinum">Ingestion quality</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
             {ingestionReport.quality_score}%
           </div>
-          <div className="mt-1 text-xs text-cd-platinum">
+          <div className="mt-1 text-xs text-cd-muted">
             {ingestionReport.issues.length} issue(s) logged
           </div>
         </div>
         <div className="pt-4 sm:px-5 sm:pt-0">
-          <div className="text-xs text-cd-platinum">Oversight actions</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
+          <div className="font-mono text-[11px] tracking-[0.06em] text-cd-platinum">Oversight actions</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
             {oversightActions}
           </div>
-          <div className="mt-1 text-xs text-cd-platinum">Article 14 records</div>
+          <div className="mt-1 text-xs text-cd-muted">Article 14 records</div>
         </div>
         <button
           type="button"
           onClick={onJumpToRisk}
           className="pt-4 pl-4 text-left transition-colors hover:text-cd-gold sm:px-5 sm:pt-0"
         >
-          <div className="text-xs text-cd-platinum">Open risks</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-cd-gold">
+          <div className="font-mono text-[11px] tracking-[0.06em] text-cd-platinum">Open risks</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-cd-gold">
             {openRisks}
           </div>
-          <div className="mt-1 text-xs text-cd-platinum">Risk register entries</div>
+          <div className="mt-1 text-xs text-cd-muted">Risk register entries</div>
         </button>
         <div className="col-span-2 pt-4 sm:col-span-1 sm:pl-5 sm:pt-0">
-          <div className="text-xs text-cd-platinum">Annex IV gaps</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
+          <div className="font-mono text-[11px] tracking-[0.06em] text-cd-platinum">Annex IV gaps</div>
+          <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-cd-ivory">
             {addressedGaps}/{totalGaps}
           </div>
-          <div className="mt-1 text-xs text-cd-platinum">Reviewed by team</div>
+          <div className="mt-1 text-xs text-cd-muted">Reviewed by team</div>
         </div>
       </section>
 
       {/* Main Split: Article Coverage Matrix + Multi-Framework Traceability */}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-8">
-          <section>
-            <div className="flex items-baseline justify-between gap-4 border-b border-cd-border pb-3">
+          <section className="cd-glass p-6 sm:p-7">
+            <div className="flex items-baseline justify-between gap-4 border-b border-cd-border/80 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-cd-ivory">
+                <h2 className="font-heading text-2xl font-semibold text-cd-ivory">
                   EU AI Act Article Coverage Matrix
                 </h2>
-                <p className="mt-0.5 text-xs text-cd-platinum">
+                <p className="mt-1 text-xs text-cd-platinum">
                   Distinguishes detected, inferred, missing, and review-required evidence.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onJumpToEvidence()}
-                className="text-xs font-medium text-cd-gold whitespace-nowrap hover:underline"
+                className="font-nav text-xs font-medium text-cd-gold whitespace-nowrap hover:underline"
               >
                 Inspect packet
               </button>
@@ -508,13 +547,13 @@ export function OverviewView({
 
           {/* Cross-Framework Traceability */}
           {frameworks.length > 0 && selectedFramework && (
-            <section>
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-cd-border pb-3">
+            <section className="cd-glass p-6 sm:p-7">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-cd-border/80 pb-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-cd-ivory">
+                  <h2 className="font-heading text-2xl font-semibold text-cd-ivory">
                     Cross-Framework Traceability
                   </h2>
-                  <p className="mt-0.5 text-xs text-cd-platinum">
+                  <p className="mt-1 text-xs text-cd-platinum">
                     Separately maintained mappings for governance alignment (traceability aid, not
                     certification).
                   </p>
@@ -807,6 +846,89 @@ export function OverviewView({
           </div>
         </aside>
       </div>
+
+      {/* 05 · The Light Realm — Signature Contrast Section */}
+      <section className="relative overflow-hidden rounded-[16px] border border-[#D5D1C7] bg-[#F4F3EF] text-[#080F1D]">
+        <img
+          src={lightRealmHorizonImg}
+          alt="Sunlit Cloud Dynasty architectural horizon above clouds"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#F4F3EF]/96 via-[#F4F3EF]/86 to-[#F4F3EF]/55"
+        />
+
+        <div className="relative z-10 grid grid-cols-1 gap-10 px-7 py-12 sm:px-10 sm:py-14 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-4 lg:col-span-5">
+            <div className="font-mono text-[11px] tracking-[0.2em] text-[#8A6623] uppercase">
+              A Different Dimension · 05
+            </div>
+            <h2 className="font-heading text-3xl font-semibold leading-tight tracking-tight text-[#080F1D] sm:text-4xl">
+              Not everything extraordinary lives in darkness.
+            </h2>
+            <p className="font-display text-2xl italic text-[#234975]">
+              Some things are born in light.
+            </p>
+            <p className="max-w-[46ch] text-sm leading-relaxed text-[#4A586B]">
+              A space dedicated to clarity, imagination, and the limitless possibilities of
+              sovereign creation—turning raw telemetry into transparent, audit-ready documentation.
+            </p>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => onJumpToFile()}
+                className="inline-flex items-center gap-2 rounded-[10px] border border-[#080F1D]/20 bg-[#080F1D] px-5 py-2.5 font-nav text-xs font-medium tracking-[0.04em] text-[#F4F3EF] transition-colors hover:bg-[#1C2738]"
+              >
+                Discover the Vision
+                <ExternalLink className="h-3.5 w-3.5 text-[#C8A96B]" strokeWidth={1.6} />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 divide-y divide-[#080F1D]/12 border-t border-[#080F1D]/12 sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 lg:col-span-7 lg:border-t-0">
+            {SEVEN_PILLARS.map((pillar) => {
+              const handlePillar = () => {
+                if (pillar.target === "pipeline") onJumpToPipeline();
+                else if (pillar.target === "evidence") onJumpToEvidence();
+                else if (pillar.target === "risk") onJumpToRisk();
+                else if (pillar.target === "file") onJumpToFile();
+              };
+              const content = (
+                <div className="flex items-baseline justify-between gap-4 border-b border-[#080F1D]/12 py-3.5">
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-xs text-[#8A6623] tabular-nums">
+                      {pillar.num}
+                    </span>
+                    <div>
+                      <div className="font-heading text-lg font-semibold leading-snug text-[#080F1D]">
+                        {pillar.title}
+                      </div>
+                      <div className="text-xs text-[#4A586B]">{pillar.subtitle}</div>
+                    </div>
+                  </div>
+                  {pillar.target && (
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#8A6623]" strokeWidth={1.5} />
+                  )}
+                </div>
+              );
+              return pillar.target ? (
+                <button
+                  key={pillar.num}
+                  type="button"
+                  onClick={handlePillar}
+                  className="text-left transition-opacity hover:opacity-75"
+                >
+                  {content}
+                </button>
+              ) : (
+                <div key={pillar.num}>{content}</div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -53,8 +53,8 @@ export function CustomRulePackPanel({ events }: CustomRulePackPanelProps) {
     <section className="space-y-4 border-t border-cd-border pt-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-cd-border pb-3">
         <div>
-          <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-cd-ivory">
-            <FileDiff className="h-4 w-4 text-cd-gold" />
+          <h2 className="inline-flex items-center gap-2 font-heading text-2xl font-semibold text-cd-ivory">
+            <FileDiff className="h-4 w-4 text-cd-gold" strokeWidth={1.6} />
             Custom Regulatory Rule Packs
           </h2>
           <p className="mt-0.5 text-xs text-cd-platinum">

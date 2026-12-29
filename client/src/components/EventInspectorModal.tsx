@@ -26,7 +26,7 @@ export function EventInspectorModal({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col border-l border-cd-border bg-cd-surface text-cd-ivory"
+        className="flex h-full w-full max-w-xl flex-col border-l border-cd-border bg-cd-surface/95 text-cd-ivory backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-cd-border px-6 py-5">
@@ -37,7 +37,7 @@ export function EventInspectorModal({
                 ? new Date(event.timestamp).toLocaleString()
                 : `timestamp: ${event.timestamp_status ?? "missing"}`}
             </div>
-            <h2 className="mt-1 text-lg font-semibold leading-snug text-cd-ivory">
+            <h2 className="mt-1 font-heading text-2xl font-semibold leading-snug text-cd-ivory">
               {event.message}
             </h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-cd-platinum">

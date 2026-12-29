@@ -111,13 +111,16 @@ export function EvidenceView({
   const packet = technicalFile.evidence_packet;
 
   return (
-    <div className="space-y-6">
+    <div className="cd-reveal space-y-6">
       <div className="flex flex-col justify-between gap-4 border-b border-cd-border pb-5 md:flex-row md:items-end">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-cd-ivory">
+          <div className="font-mono text-[11px] tracking-[0.18em] text-cd-gold uppercase">
+            06 · The Legacy
+          </div>
+          <h1 className="mt-1.5 font-heading text-3xl font-semibold tracking-tight text-cd-ivory sm:text-4xl">
             Evidence Packet &amp; Oversight Queue
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-cd-platinum tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-xs text-cd-platinum tabular-nums">
             <span>{packet?.packet_id ?? "No packet"}</span>
             <span aria-hidden="true">·</span>
             <span>{packet?.items.length ?? 0} evidence groups</span>
@@ -126,11 +129,11 @@ export function EvidenceView({
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-md border border-cd-border bg-cd-surface p-1 shrink-0">
+        <div className="inline-flex items-center gap-1 rounded-[12px] border border-cd-border bg-cd-surface p-1 shrink-0">
           <button
             type="button"
             onClick={() => setSubView("packet")}
-            className={`rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-[9px] px-3 py-1.5 font-nav text-xs font-medium whitespace-nowrap transition-colors ${
               subView === "packet"
                 ? "bg-cd-gold-btn text-[#030509]"
                 : "text-cd-platinum hover:text-cd-ivory"
@@ -141,7 +144,7 @@ export function EvidenceView({
           <button
             type="button"
             onClick={() => setSubView("oversight")}
-            className={`rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-[9px] px-3 py-1.5 font-nav text-xs font-medium whitespace-nowrap transition-colors ${
               subView === "oversight"
                 ? "bg-cd-gold-btn text-[#030509]"
                 : "text-cd-platinum hover:text-cd-ivory"
@@ -152,7 +155,7 @@ export function EvidenceView({
           <button
             type="button"
             onClick={() => setSubView("events")}
-            className={`rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-[9px] px-3 py-1.5 font-nav text-xs font-medium whitespace-nowrap transition-colors ${
               subView === "events"
                 ? "bg-cd-gold-btn text-[#030509]"
                 : "text-cd-platinum hover:text-cd-ivory"

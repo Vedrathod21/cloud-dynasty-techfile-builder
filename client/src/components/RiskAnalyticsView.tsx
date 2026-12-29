@@ -114,13 +114,16 @@ export function RiskAnalyticsView({
   };
 
   return (
-    <div className="space-y-12">
+    <div className="cd-reveal space-y-12">
       {/* Header */}
       <div className="border-b border-cd-border pb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-cd-ivory">
+        <div className="font-mono text-[11px] tracking-[0.18em] text-cd-gold uppercase">
+          03 · The Empire · Governance
+        </div>
+        <h1 className="mt-1.5 font-heading text-3xl font-semibold tracking-tight text-cd-ivory sm:text-4xl">
           Risk Register &amp; Runtime Analytics
         </h1>
-        <p className="mt-1 text-sm text-cd-platinum">
+        <p className="mt-1.5 text-sm text-cd-platinum">
           Evidence-backed risk management (Article 9) and factual telemetry monitoring across model
           versions. Residual risks and mitigations require explicit human input.
         </p>
@@ -153,7 +156,7 @@ export function RiskAnalyticsView({
       <section className="grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
           <div>
-            <h2 className="text-base font-semibold text-cd-ivory">5×5 Risk Matrix</h2>
+            <h2 className="font-heading text-2xl font-semibold text-cd-ivory">5×5 Risk Matrix</h2>
             <p className="mt-0.5 text-xs text-cd-platinum">
               Rows: probability (5 high → 1 low) · Columns: impact (1 → 5)
             </p>
@@ -528,7 +531,7 @@ export function RiskAnalyticsView({
       {/* Analytics: Timeline + Model Version Comparison */}
       <section className="grid grid-cols-1 gap-10 border-t border-cd-border pt-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <h2 className="text-base font-semibold text-cd-ivory">Event Volume Timeline</h2>
+          <h2 className="font-heading text-2xl font-semibold text-cd-ivory">Event Volume Timeline</h2>
           <p className="mt-0.5 text-xs text-cd-platinum">
             Hourly UTC buckets from valid event timestamps.
           </p>
@@ -561,7 +564,7 @@ export function RiskAnalyticsView({
         </div>
 
         <div className="lg:col-span-7">
-          <h2 className="text-base font-semibold text-cd-ivory">Model Version Comparison</h2>
+          <h2 className="font-heading text-2xl font-semibold text-cd-ivory">Model Version Comparison</h2>
           <p className="mt-0.5 text-xs text-cd-platinum">
             Computed strictly from observed trace telemetry (— means metric not present).
           </p>

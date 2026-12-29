@@ -42,8 +42,8 @@ export function DriftComparisonPanel({
     <section className="space-y-4 border-t border-cd-border pt-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="inline-flex items-center gap-2 text-base font-semibold text-cd-ivory">
-            <GitCompare className="h-4 w-4 text-cd-gold" />
+          <h2 className="inline-flex items-center gap-2 font-heading text-2xl font-semibold text-cd-ivory">
+            <GitCompare className="h-4 w-4 text-cd-gold" strokeWidth={1.6} />
             Cross-Batch Historical Drift Comparison
           </h2>
           <p className="mt-0.5 text-xs text-cd-platinum">

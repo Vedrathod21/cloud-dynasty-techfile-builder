@@ -12,6 +12,7 @@
  */
 
 import fs from "node:fs";
+import path from "node:path";
 import PDFDocument from "pdfkit";
 import type { RiskItem, TechnicalFile } from "../models";
 import { CD_BLUE, CD_GOLD, CD_MIDNIGHT, CD_PLATINUM, stampPdfHeadersAndFooters } from "./helpers";
@@ -37,6 +38,7 @@ export interface PdfAComplianceInspection {
 }
 
 const FONT_REGULAR_CANDIDATES = [
+  path.resolve(process.cwd(), "assets/fonts/DejaVuSans.ttf"),
   "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
   "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
   "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -45,6 +47,7 @@ const FONT_REGULAR_CANDIDATES = [
 ];
 
 const FONT_BOLD_CANDIDATES = [
+  path.resolve(process.cwd(), "assets/fonts/DejaVuSans-Bold.ttf"),
   "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
   "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
   "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -53,6 +56,7 @@ const FONT_BOLD_CANDIDATES = [
 ];
 
 const FONT_ITALIC_CANDIDATES = [
+  path.resolve(process.cwd(), "assets/fonts/DejaVuSans.ttf"),
   "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf",
   "/usr/share/fonts/liberation/LiberationSans-Italic.ttf",
   "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",

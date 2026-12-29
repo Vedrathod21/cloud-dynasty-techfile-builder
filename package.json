@@ -12,8 +12,8 @@
     "start:dist": "node dist-server/server.mjs",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "audit": "bun audit",
-    "verify:ci": "npm run lint && npm test && npm run build && npm run build:server && bun audit",
+    "audit": "npm audit",
+    "verify:ci": "npm run lint && npm test && npm run build && npm run build:server && npm audit",
     "cli": "tsx src/techfile/cli.ts"
   },
   "dependencies": {

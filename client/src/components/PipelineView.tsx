@@ -61,15 +61,18 @@ export function PipelineView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   return (
-    <div className="space-y-12">
+    <div className="cd-reveal space-y-12">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
         {/* Left: Ingestion & System Declaration */}
         <section className="space-y-8 lg:col-span-6">
           <div className="border-b border-cd-border pb-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-cd-ivory">
+            <div className="font-mono text-[11px] tracking-[0.18em] text-cd-gold uppercase">
+              04 · The Creation
+            </div>
+            <h1 className="mt-1.5 font-heading text-3xl font-semibold tracking-tight text-cd-ivory sm:text-4xl">
               Trace Ingestion &amp; System Declaration
             </h1>
-            <p className="mt-1 text-sm text-cd-platinum">
+            <p className="mt-1.5 text-sm text-cd-platinum">
               Upload JSON, JSONL, CSV, YAML, XML, raw log files, or ZIP archives to normalize
               runtime telemetry with full error &amp; duplicate reporting.
             </p>
@@ -220,9 +223,9 @@ export function PipelineView({
                 type="button"
                 onClick={onGenerate}
                 disabled={loading}
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-cd-gold-btn px-5 py-2.5 text-sm font-semibold text-[#030509] transition-colors hover:bg-[#d8bb80] disabled:opacity-50"
+                className="cd-btn-gold inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm disabled:opacity-50"
               >
-                <Play className="h-4 w-4" />
+                <Play className="h-4 w-4" strokeWidth={1.6} />
                 {loading ? "Processing Traces..." : "Build Technical File"}
               </button>
             </div>
@@ -232,10 +235,13 @@ export function PipelineView({
         {/* Right: Executable Policy Rules */}
         <section className="lg:col-span-6">
           <div className="border-b border-cd-border pb-4">
-            <h2 className="text-2xl font-semibold tracking-tight text-cd-ivory">
+            <div className="font-mono text-[11px] tracking-[0.18em] text-cd-platinum uppercase">
+              Policy Architecture
+            </div>
+            <h2 className="mt-1.5 font-heading text-3xl font-semibold tracking-tight text-cd-ivory sm:text-4xl">
               Mapping Policy Rules
             </h2>
-            <p className="mt-1 text-sm text-cd-platinum">
+            <p className="mt-1.5 text-sm text-cd-platinum">
               Executable rules translating runtime telemetry into EU AI Act articles and Annex IV
               sections (mapper v2.0.0).
             </p>
@@ -278,7 +284,7 @@ export function PipelineView({
       <section className="border-t border-cd-border pt-8">
         <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-cd-border pb-3">
           <div>
-            <h2 className="text-lg font-semibold text-cd-ivory">Ingestion Quality Report</h2>
+            <h2 className="font-heading text-2xl font-semibold text-cd-ivory">Ingestion Quality Report</h2>
             <p className="mt-0.5 text-xs text-cd-platinum">{ingestionReport.quality_formula}</p>
           </div>
           <div className="font-mono text-xs tabular-nums text-cd-gold">

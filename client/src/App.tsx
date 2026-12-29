@@ -18,6 +18,10 @@ import { EvidenceView } from "./components/EvidenceView";
 import { RiskAnalyticsView } from "./components/RiskAnalyticsView";
 import { TechnicalFileView } from "./components/TechnicalFileView";
 import { EventInspectorModal } from "./components/EventInspectorModal";
+import {
+  CelestialScrollProgress,
+  CloudDynastyEmblem,
+} from "./components/CloudDynastyEmblem";
 
 type WorkspaceView = "overview" | "pipeline" | "evidence" | "risk" | "file";
 
@@ -245,10 +249,10 @@ export default function App() {
 
   const navItems: Array<{ id: WorkspaceView; label: string }> = [
     { id: "overview", label: "Overview" },
-    { id: "pipeline", label: "Trace Pipeline" },
+    { id: "pipeline", label: "Pipeline" },
     { id: "evidence", label: "Evidence" },
-    { id: "risk", label: "Risk & Analytics" },
-    { id: "file", label: "Annex IV File" },
+    { id: "risk", label: "Risk" },
+    { id: "file", label: "Annex IV" },
   ];
 
   const primaryExports = EXPORT_ITEMS.filter((i) => i.group === "primary");
@@ -268,21 +272,26 @@ export default function App() {
   const { result } = pipeline;
 
   return (
-    <div className="flex min-h-screen flex-col bg-cd-canvas text-cd-ivory">
-      {/* Strict 3-zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-cd-border bg-cd-canvas/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-6 py-4">
+    <div className="cd-celestial-canvas flex min-h-screen flex-col text-cd-ivory">
+      <CelestialScrollProgress />
+
+      {/* Strict 3-zone Top Bar Contract — Transparent Midnight Glass */}
+      <header className="cd-header-glass sticky top-0 z-30">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-6 py-4">
           <button
             type="button"
             onClick={() => setView("overview")}
-            className="font-display text-base font-bold tracking-tight text-cd-ivory whitespace-nowrap shrink-0 transition-colors hover:text-cd-gold"
+            className="inline-flex items-center gap-2.5 text-cd-ivory whitespace-nowrap shrink-0 transition-opacity hover:opacity-85"
           >
-            Techfile Builder
+            <CloudDynastyEmblem size={24} className="text-cd-silver" />
+            <span className="cd-wordmark-platinum font-heading text-lg font-semibold tracking-[0.14em] uppercase">
+              Cloud Dynasty
+            </span>
           </button>
 
           <nav
             aria-label="Primary workspace navigation"
-            className="flex items-center gap-6 overflow-x-auto"
+            className="flex items-center gap-7 overflow-x-auto"
           >
             {navItems.map((item) => {
               const active = view === item.id;
@@ -290,15 +299,14 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
+                  data-active={active ? "true" : "false"}
                   onClick={() => {
                     if (item.id === "evidence") setEvidenceFilter("");
                     if (item.id === "file") setFocusedSectionId(undefined);
                     setView(item.id);
                   }}
-                  className={`border-b-2 py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                    active
-                      ? "border-cd-gold text-cd-ivory"
-                      : "border-transparent text-cd-platinum hover:text-cd-ivory"
+                  className={`cd-nav-link py-1.5 text-[13px] font-medium whitespace-nowrap shrink-0 ${
+                    active ? "text-cd-ivory" : "text-cd-platinum hover:text-cd-ivory"
                   }`}
                 >
                   {item.label}
@@ -312,33 +320,33 @@ export default function App() {
               type="button"
               disabled={!result || Boolean(exporting)}
               onClick={() => setExportMenuOpen((o) => !o)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-cd-gold-btn px-4 py-2 text-xs font-semibold text-[#030509] whitespace-nowrap shrink-0 transition-colors hover:bg-[#d8bb80] disabled:opacity-50"
+              className="cd-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap shrink-0 disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" strokeWidth={1.6} />
               {exporting ? `Exporting ${exporting.toUpperCase()}...` : "Export Packet"}
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.6} />
             </button>
 
             {exportMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-md border border-cd-border bg-cd-surface py-1 shadow-xl">
+              <div className="cd-glass absolute right-0 mt-2.5 w-60 overflow-hidden py-1.5">
                 {primaryExports.map((item) => (
                   <button
                     key={item.format}
                     type="button"
                     onClick={() => void handleExport(item.format)}
-                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory transition-colors hover:bg-cd-elevated/80 hover:text-cd-gold"
                   >
                     {renderExportIcon(item.kind)}
                     {item.label}
                   </button>
                 ))}
-                <div className="my-1 border-t border-cd-border" role="separator" />
+                <div className="my-1 border-t border-cd-border/70" role="separator" />
                 {csvExports.map((item) => (
                   <button
                     key={item.format}
                     type="button"
                     onClick={() => void handleExport(item.format)}
-                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory transition-colors hover:bg-cd-elevated/80 hover:text-cd-gold"
                   >
                     {renderExportIcon(item.kind)}
                     {item.label}
@@ -350,7 +358,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-10">
         {notice && (
           <div
             role="status"
@@ -511,32 +519,55 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-cd-border bg-cd-canvas">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-3 px-6 py-5 text-xs text-cd-platinum sm:flex-row sm:items-center">
-          <span>Cloud Dynasty · Built on Vision. United by Purpose. Defined by Infinity.</span>
-          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+      <footer className="mt-16 border-t border-cd-border/70 bg-cd-midnight/50">
+        <div className="mx-auto max-w-[1440px] px-6 py-12">
+          <div className="flex flex-col items-start justify-between gap-8 border-b border-cd-border/60 pb-10 md:flex-row md:items-end">
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-3">
+                <CloudDynastyEmblem size={28} animated={false} className="text-cd-silver" />
+                <span className="font-mono text-[11px] tracking-[0.24em] text-cd-gold uppercase">
+                  Techfile Builder · The Dynasty Manifesto
+                </span>
+              </div>
+              <div className="cd-wordmark-platinum font-heading text-4xl font-semibold tracking-[0.14em] uppercase sm:text-5xl lg:text-6xl">
+                Cloud Dynasty
+              </div>
+              <p className="font-display text-lg italic text-cd-silver sm:text-xl">
+                Beyond Boundaries, Beyond Time.
+              </p>
+            </div>
+
+            <div className="flex flex-col items-start gap-4 md:items-end">
+              <p className="font-mono text-[11px] tracking-[0.14em] text-cd-platinum uppercase">
+                Built on Vision · United by Purpose · Defined by Infinity
+              </p>
+              <button
+                type="button"
+                onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                className="cd-btn-metallic inline-flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs font-medium whitespace-nowrap"
+              >
+                {theme === "dark" ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5 text-cd-gold" strokeWidth={1.6} />
+                    Enter Light Realm
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5 text-cd-gold" strokeWidth={1.6} />
+                    Enter Infinite Black
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between gap-3 pt-6 text-xs text-cd-muted sm:flex-row sm:items-center">
+            <span>Infinite Possibilities, One Eternal Dynasty.</span>
             <span className="max-w-xl sm:text-right">
               Generates a structured EU AI Act Article 11 / Annex IV starting point from runtime
               traces; does not constitute legal advice or a signed declaration of conformity.
             </span>
-            <button
-              type="button"
-              onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-cd-border bg-cd-surface px-2.5 py-1.5 text-xs font-medium text-cd-silver whitespace-nowrap transition-colors hover:border-cd-gold hover:text-cd-ivory"
-            >
-              {theme === "dark" ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-cd-gold" />
-                  Light mode
-                </>
-              ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-cd-gold" />
-                  Dark mode
-                </>
-              )}
-            </button>
           </div>
         </div>
       </footer>

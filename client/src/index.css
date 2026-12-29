@@ -1,51 +1,107 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Cloud Dynasty Permanent Design Tokens — Light Realm (default :root) */
 :root {
   color-scheme: light;
-  --cd-canvas: #F7F6F2;
+
+  /* Core Architecture Tokens */
+  --cd-black: #F4F3EF;
+  --cd-midnight: #ECEAE2;
   --cd-surface: #FFFFFF;
-  --cd-elevated: #EFECE5;
-  --cd-ivory: #0D1420;
-  --cd-silver: #243041;
-  --cd-platinum: #526071;
-  --cd-gold: #7E5C22;
+  --cd-elevated: #E9E6DD;
+
+  /* Semantic Aliases */
+  --cd-canvas: #F4F3EF;
+  --cd-ivory: #080F1D;
+  --cd-muted: #536073;
+  --cd-silver: #1C2738;
+  --cd-platinum: #4A586B;
+
+  /* Accents */
+  --cd-gold: #8A6623;
   --cd-gold-btn: #C8A96B;
-  --cd-blue: #244A75;
-  --cd-border: #D8D4CA;
+  --cd-blue: #234975;
+  --cd-violet: #56428F;
+
+  /* Borders & Glass */
+  --cd-border: #D5D1C7;
+  --cd-glass-bg: rgba(255, 255, 255, 0.72);
+  --cd-glass-border: rgba(8, 15, 29, 0.10);
+  --cd-header-bg: rgba(244, 243, 239, 0.80);
   --cd-scrollbar-thumb: #C3BEB1;
   --cd-scrollbar-hover: #9F998A;
+
+  /* Fonts */
+  --cd-heading: "Cormorant Garamond", Georgia, serif;
+  --cd-display: "Instrument Serif", Georgia, serif;
+  --cd-body: "Manrope", system-ui, sans-serif;
+  --cd-nav: "Space Grotesk", system-ui, sans-serif;
+  --cd-label: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Layout & Effects */
+  --cd-radius: 14px;
+  --cd-section-space: 120px;
+  --cd-container: 1440px;
+  --cd-transition: 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  --cd-shadow: 0 20px 60px rgba(8, 15, 29, 0.08);
 }
 
+/* Celestial Sovereignty Palette — Dark Mode */
 .dark {
   color-scheme: dark;
+
+  /* Core Architecture Tokens */
+  --cd-black: #030509;
+  --cd-midnight: #080F1D;
+  --cd-surface: #0D1525;
+  --cd-elevated: #121D31;
+
+  /* Semantic Aliases */
   --cd-canvas: #030509;
-  --cd-surface: #080F1D;
-  --cd-elevated: #101827;
   --cd-ivory: #F4F3EF;
+  --cd-muted: #929CAB;
   --cd-silver: #D9E0E8;
   --cd-platinum: #AAB7C8;
+
+  /* Accents */
   --cd-gold: #C8A96B;
   --cd-gold-btn: #C8A96B;
   --cd-blue: #315D91;
+  --cd-violet: #6550A0;
+
+  /* Borders & Glass */
   --cd-border: #252F3D;
+  --cd-glass-bg: rgba(8, 15, 29, 0.68);
+  --cd-glass-border: rgba(170, 183, 200, 0.16);
+  --cd-header-bg: rgba(8, 15, 29, 0.72);
   --cd-scrollbar-thumb: #252F3D;
   --cd-scrollbar-hover: #3B495E;
+
+  /* Effects */
+  --cd-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 }
 
 @theme {
-  --font-display: "Manrope", system-ui, sans-serif;
-  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-heading: "Cormorant Garamond", Georgia, serif;
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-nav: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-cd-black: var(--cd-black);
+  --color-cd-midnight: var(--cd-midnight);
   --color-cd-canvas: var(--cd-canvas);
   --color-cd-surface: var(--cd-surface);
   --color-cd-elevated: var(--cd-elevated);
   --color-cd-ivory: var(--cd-ivory);
+  --color-cd-muted: var(--cd-muted);
   --color-cd-silver: var(--cd-silver);
   --color-cd-platinum: var(--cd-platinum);
   --color-cd-gold: var(--cd-gold);
   --color-cd-gold-btn: var(--cd-gold-btn);
   --color-cd-blue: var(--cd-blue);
+  --color-cd-violet: var(--cd-violet);
   --color-cd-border: var(--cd-border);
 }
 
@@ -53,11 +109,21 @@
   html {
     background-color: var(--cd-canvas);
     color: var(--cd-ivory);
-    font-family: "Public Sans", system-ui, sans-serif;
+    font-family: var(--cd-body);
+    scroll-behavior: smooth;
   }
 
-  h1, h2, h3, h4 {
-    font-family: "Manrope", system-ui, sans-serif;
+  body {
+    overflow-x: hidden;
+  }
+
+  h1, h2 {
+    font-family: var(--cd-heading);
+    text-wrap: balance;
+  }
+
+  h3, h4 {
+    font-family: var(--cd-body);
     text-wrap: balance;
   }
 
@@ -65,6 +131,203 @@
   a[href] {
     cursor: pointer;
   }
+
+  :focus-visible {
+    outline: 1.5px solid var(--cd-gold);
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle celestial atmospheric depth */
+.cd-celestial-canvas {
+  background-color: var(--cd-canvas);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% -10%, rgba(49, 93, 145, 0.10), transparent 70%),
+    radial-gradient(ellipse 60% 35% at 88% 12%, rgba(101, 80, 160, 0.05), transparent 65%);
+}
+
+:root:not(.dark) .cd-celestial-canvas {
+  background-color: var(--cd-canvas);
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% -12%, rgba(200, 169, 107, 0.10), transparent 68%),
+    radial-gradient(ellipse 60% 35% at 85% 15%, rgba(49, 93, 145, 0.05), transparent 65%);
+}
+
+/* Midnight Glass surface */
+.cd-glass {
+  background-color: var(--cd-glass-bg);
+  border: 1px solid var(--cd-glass-border);
+  border-radius: var(--cd-radius);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--cd-shadow);
+  transition: border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cd-glass-interactive:hover {
+  border-color: color-mix(in srgb, var(--cd-gold) 45%, transparent);
+}
+
+/* Header glass bar */
+.cd-header-glass {
+  background-color: var(--cd-header-bg);
+  border-bottom: 1px solid var(--cd-glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* Metallic outline button with subtle light sweep */
+.cd-btn-metallic {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--cd-glass-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cd-surface) 92%, var(--cd-platinum) 8%),
+    var(--cd-surface)
+  );
+  color: var(--cd-silver);
+  font-family: var(--cd-nav);
+  transition: border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cd-btn-metallic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(217, 224, 232, 0.14) 50%,
+    transparent 80%
+  );
+  transform: translateX(-110%);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.cd-btn-metallic:hover:not(:disabled) {
+  border-color: var(--cd-gold);
+  color: var(--cd-ivory);
+}
+
+.cd-btn-metallic:hover:not(:disabled)::after {
+  transform: translateX(110%);
+}
+
+/* Prestige Dynasty Gold primary button with metallic sweep */
+.cd-btn-gold {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #d8be84 0%, #c8a96b 55%, #b5924f 100%);
+  color: #030509;
+  font-family: var(--cd-nav);
+  font-weight: 600;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cd-btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 82%
+  );
+  transform: translateX(-115%);
+  transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.cd-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.cd-btn-gold:hover:not(:disabled)::after {
+  transform: translateX(115%);
+}
+
+/* Editorial navigation link with thin platinum underline */
+.cd-nav-link {
+  position: relative;
+  font-family: var(--cd-nav);
+  letter-spacing: 0.02em;
+  transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cd-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cd-platinum), transparent);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cd-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+.cd-nav-link[data-active="true"]::after {
+  background: linear-gradient(90deg, rgba(200, 169, 107, 0.25), var(--cd-gold), rgba(200, 169, 107, 0.25));
+  transform: scaleX(1);
+}
+
+/* Subtle metallic wordmark sheen */
+.cd-wordmark-platinum {
+  background: linear-gradient(180deg, #F4F3EF 0%, #D9E0E8 58%, #AAB7C8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:root:not(.dark) .cd-wordmark-platinum {
+  background: linear-gradient(180deg, #080F1D 0%, #1C2738 60%, #4A586B 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Subtle motion choreography */
+@keyframes cdFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cdSlowOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cd-reveal {
+  animation: cdFadeIn 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cd-emblem-orbit {
+  transform-origin: center;
+  animation: cdSlowOrbit 48s linear infinite;
 }
 
 .tabular-nums {
@@ -88,8 +351,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

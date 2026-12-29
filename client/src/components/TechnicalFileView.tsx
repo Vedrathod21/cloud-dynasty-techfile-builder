@@ -51,23 +51,26 @@ export function TechnicalFileView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="cd-reveal space-y-6">
       <div className="flex flex-col justify-between gap-4 border-b border-cd-border pb-5 md:flex-row md:items-end">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-cd-ivory">
+          <div className="font-mono text-[11px] tracking-[0.18em] text-cd-gold uppercase">
+            02 · The Identity
+          </div>
+          <h1 className="mt-1.5 font-heading text-3xl font-semibold tracking-tight text-cd-ivory sm:text-4xl">
             Annex IV Technical File
           </h1>
-          <p className="mt-1 text-sm text-cd-platinum">
+          <p className="mt-1.5 text-sm text-cd-platinum">
             Review auto-populated evidence, resolve flagged documentation gaps, and add provider
             narrative before exporting PDF, DOCX, Markdown, or JSON.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-md border border-cd-border bg-cd-surface p-1 shrink-0">
+        <div className="inline-flex items-center gap-1 rounded-[12px] border border-cd-border bg-cd-surface p-1 shrink-0">
           <button
             type="button"
             onClick={() => setMode("editor")}
-            className={`rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-[9px] px-3 py-1.5 font-nav text-xs font-medium whitespace-nowrap transition-colors ${
               mode === "editor"
                 ? "bg-cd-gold-btn text-[#030509]"
                 : "text-cd-platinum hover:text-cd-ivory"
@@ -78,7 +81,7 @@ export function TechnicalFileView({
           <button
             type="button"
             onClick={() => setMode("markdown")}
-            className={`rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-[9px] px-3 py-1.5 font-nav text-xs font-medium whitespace-nowrap transition-colors ${
               mode === "markdown"
                 ? "bg-cd-gold-btn text-[#030509]"
                 : "text-cd-platinum hover:text-cd-ivory"
@@ -128,7 +131,7 @@ export function TechnicalFileView({
                 Section {activeSection.section_id} · Estimated trace coverage:{" "}
                 {Math.round(activeSection.completeness * 100)}%
               </div>
-              <h2 className="mt-1.5 text-xl font-semibold text-cd-ivory">
+              <h2 className="mt-1.5 font-heading text-3xl font-semibold text-cd-ivory">
                 {activeSection.title}
               </h2>
             </div>
