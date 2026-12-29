@@ -7,9 +7,13 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
+    "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs",
     "start": "tsx server.ts",
+    "start:dist": "node dist-server/server.mjs",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "audit": "bun audit",
+    "verify:ci": "npm run lint && npm test && npm run build && npm run build:server && bun audit",
     "cli": "tsx src/techfile/cli.ts"
   },
   "dependencies": {

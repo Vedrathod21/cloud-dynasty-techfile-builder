@@ -4,6 +4,12 @@ All notable changes to **Cloud Dynasty TECHFILE BUILDER** are documented in this
 
 ## [2.1.0] — 2026-12-28
 
+### Phase H2 — Code Hygiene & CI Readiness
+- **Modular Express 5 Route Decomposition (`src/routes/*`):** Split `server.ts` into domain route modules (`system.ts`, `ingestion.ts`, `crypto.ts`, `exports.ts`, `governance.ts`, `enterprise.ts`), shared `RouteContext` (`context.ts`), and router composer (`index.ts`), reducing `server.ts` to 115 lines while keeping `createApp()` and `/api/v1/*` + `/api/*` aliases unchanged and unifying sync/async export rendering.
+- **Frontend Hook Extraction (`client/src/hooks/useTracePipeline.ts`):** Extracted trace pipeline, file/ZIP/stream ingestion, sample bootstrapping, risk/section mutations, and oversight decision state out of `client/src/App.tsx` (reducing `App.tsx` from 988 to ~450 lines).
+- **Compiled Server Bundle & CI Workflow:** Added `npm run build:server` (`esbuild` ESM bundle at `dist-server/server.mjs`), `npm run start:dist`, `npm run audit` (`bun audit`), `npm run verify:ci`, `.gitignore`, and `.github/workflows/ci.yml`.
+- **Tests:** Added `tests/phaseh2.test.ts` verifying modular router parity across `/api/v1` and `/api` and clean execution of the compiled `dist-server/server.mjs` bundle.
+
 ### Phase H — Enterprise Ecosystem Adapters & Archival Exports
 - **Pluggable KMS / HSM Webhook Signing Provider (`src/techfile/kms.ts`):** Added `signEvidenceManifestWithProvider()` and `getActiveSigningProviderStatus()` with strict HTTPS & non-private-host URL validation and digest-only HMAC-authenticated requests when `TECHFILE_KMS_SIGN_URL` is configured (fails closed on unreachable endpoint; falls back to env-configured or labeled ephemeral Ed25519 key when unset).
 - **Distributed Rate Limiter (`src/techfile/rateLimiter.ts`):** Replaced single-process-only limiter with `RateLimitStore` supporting both default `MemoryRateLimitStore` and Upstash/Redis REST-compatible `RedisRestRateLimitStore` (`REDIS_REST_URL`, `REDIS_REST_TOKEN`) with graceful fallback and `X-RateLimit-*` response headers.

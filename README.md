@@ -55,7 +55,13 @@ npm run cli -- openapi -o openapi.json
 
 # Production build & start
 npm run build
+npm run build:server
 NODE_ENV=production npm start
+# Or run compiled ESM server bundle directly:
+# NODE_ENV=production npm run start:dist
+
+# Full CI verification (type-check, tests, Vite build, server bundle, bun audit)
+npm run verify:ci
 ```
 
 Optional environment variables are documented in `.env.example` (`PORT`, `NODE_ENV`, `TRUST_PROXY`, `TECHFILE_SIGNING_PRIVATE_KEY_PEM`, `TECHFILE_SIGNING_PUBLIC_KEY_PEM`, `TECHFILE_SIGNING_KEY_ID`).
@@ -66,7 +72,16 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 
 ```text
 .
-├── server.ts                         # Express 5 API server & createApp() factory
+├── server.ts                         # Express 5 bootstrap, middleware & createApp() factory
+├── src/routes/                       # Modular Express 5 domain routers (/api/v1/* & /api/*)
+│   ├── index.ts                      # Router composer & API 404 fallback
+│   ├── context.ts                    # Shared RouteContext, bundle builder & export renderer
+│   ├── system.ts                     # /health, /enterprise/status, /openapi.json, /docs, /sample, /frameworks
+│   ├── ingestion.ts                  # /generate, /ingest-stream, /ingest-zip
+│   ├── crypto.ts                     # /signing/public-key, /verify, /sign, /verify-signature
+│   ├── exports.ts                    # /export/:format, /jobs/export/:format, /jobs/:jobId*
+│   ├── governance.ts                 # /rule-packs/validate, /rule-packs/diff, /drift/compare
+│   └── enterprise.ts                 # /ingest-otel, /ingest-siem
 ├── src/techfile/
 │   ├── models.ts                     # Shared TypeScript interfaces & enums
 │   ├── parser.ts                     # Multi-format ingestion & quality scoring
@@ -91,7 +106,7 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 │   └── frameworks/                   # ISO 42001, ISO 23894, NIST AI RMF, GDPR
 ├── client/src/
 │   ├── App.tsx                       # 3-zone topbar shell, 10-format export, theme toggle
-│   ├── hooks/                        # useExportActions & useLocalWorkspaces hooks
+│   ├── hooks/                        # useTracePipeline, useExportActions & useLocalWorkspaces
 │   ├── workspaceStore.ts             # Offline local multi-system workspace store
 │   ├── index.css                     # Semantic Light/Dark Cloud Dynasty design tokens
 │   ├── presets.ts                    # Sample trace scenarios
@@ -104,6 +119,7 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 │       ├── DriftComparisonPanel.tsx  # Cross-batch drift deltas against saved workspaces
 │       ├── TechnicalFileView.tsx     # Annex IV editor, gap checklist, live Markdown
 │       └── EventInspectorModal.tsx   # Event compliance & raw payload drawer
+├── .github/workflows/ci.yml          # GitHub Actions CI (lint, test, build, build:server, audit)
 ├── samples/sample_traces.jsonl       # Sample runtime traces
 ├── tests/
 │   ├── techfile.test.ts              # Core module & Report 2.0 unit tests
@@ -111,7 +127,8 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 │   ├── phasef.test.ts                # Ed25519, streaming, CLI & /api/v1 tests
 │   ├── phasef2.test.ts               # Strict integrity, caps, backup & 50k stream benchmark
 │   ├── phasef3.test.ts               # PDF presets, rule packs, drift & CLI tests
-│   └── phaseh.test.ts                # KMS, Redis limiter, OTel/SIEM, PDF/A & job queue tests
+│   ├── phaseh.test.ts                # KMS, Redis limiter, OTel/SIEM, PDF/A & job queue tests
+│   └── phaseh2.test.ts               # Modular router parity & esbuild server bundle tests
 ├── .env.example
 ├── FUTUREROADMAP.md
 └── CHANGELOG.md

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Download,
@@ -8,45 +8,16 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
-import type {
-  AIActMapping,
-  AnalyticsSummary,
-  ArticleCoverageRow,
-  FrameworkSummary,
-  IngestionReport,
-  OversightActionStatus,
-  OversightDecisionRecord,
-  PolicyRuleDescriptor,
-  RiskItem,
-  RiskSeverityLevel,
-  TechnicalFile,
-  TechnicalFileSection,
-  TraceEvent,
-} from "../../src/techfile/models";
-import type { DetachedSignatureEnvelope } from "../../src/techfile/signing";
-import { EXTRA_PRESETS, type TracePreset } from "./presets";
-import { buildLiveMarkdownPreview } from "./markdownPreview";
-import { useExportActions } from "./hooks/useExportActions";
+import type { AIActMapping, TraceEvent } from "../../src/techfile/models";
+import { useExportActions, type ExportFormat } from "./hooks/useExportActions";
 import { useLocalWorkspaces } from "./hooks/useLocalWorkspaces";
+import { useTracePipeline } from "./hooks/useTracePipeline";
 import { OverviewView, type SavedSnapshot } from "./components/OverviewView";
 import { PipelineView } from "./components/PipelineView";
 import { EvidenceView } from "./components/EvidenceView";
 import { RiskAnalyticsView } from "./components/RiskAnalyticsView";
 import { TechnicalFileView } from "./components/TechnicalFileView";
 import { EventInspectorModal } from "./components/EventInspectorModal";
-
-interface GenerateResponse {
-  technicalFile: TechnicalFile;
-  events: TraceEvent[];
-  mappings: AIActMapping[];
-  articleCoverage: ArticleCoverageRow[];
-  policyRules: PolicyRuleDescriptor[];
-  ingestionReport: IngestionReport;
-  frameworks: FrameworkSummary[];
-  risks: RiskItem[];
-  analytics: AnalyticsSummary;
-  markdown: string;
-}
 
 type WorkspaceView = "overview" | "pipeline" | "evidence" | "risk" | "file";
 
@@ -74,61 +45,29 @@ function loadSnapshotsFromStorage(): SavedSnapshot[] {
   }
 }
 
-function severityFromScore(score: number): RiskSeverityLevel {
-  if (score >= 16) return "critical";
-  if (score >= 10) return "high";
-  if (score >= 5) return "medium";
-  return "low";
-}
-
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const chunkSize = 0x8000;
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
+const EXPORT_ITEMS: Array<{
+  format: ExportFormat;
+  label: string;
+  group: "primary" | "csv";
+  kind: "pdf" | "docx" | "doc" | "json" | "csv";
+}> = [
+  { format: "pdf", label: "PDF Report (.pdf)", group: "primary", kind: "pdf" },
+  { format: "pdfa", label: "Archival PDF/A-2b (.pdf)", group: "primary", kind: "pdf" },
+  { format: "risk-pdf", label: "Risk Assessment PDF (.pdf)", group: "primary", kind: "pdf" },
+  { format: "audit-pdf", label: "Audit Trail PDF (.pdf)", group: "primary", kind: "pdf" },
+  { format: "docx", label: "Word Document (.docx)", group: "primary", kind: "docx" },
+  { format: "md", label: "Markdown (.md)", group: "primary", kind: "doc" },
+  { format: "json", label: "Structured JSON (.json)", group: "primary", kind: "json" },
+  { format: "csv", label: "Evidence CSV (.csv)", group: "csv", kind: "csv" },
+  { format: "risks-csv", label: "Risk Register CSV (.csv)", group: "csv", kind: "csv" },
+  { format: "gaps-csv", label: "Compliance Gaps CSV (.csv)", group: "csv", kind: "csv" },
+];
 
 export default function App() {
   const [view, setView] = useState<WorkspaceView>("overview");
-  const [systemName, setSystemName] = useState("Demo High-Risk AI System");
-  const [systemVersion, setSystemVersion] = useState("1.0.0");
-  const [provider, setProvider] = useState("Cloud Dynasty Labs");
-  const [intendedPurpose, setIntendedPurpose] = useState(
-    "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support."
-  );
-  const [tracesText, setTracesText] = useState("");
-  const [formatHint, setFormatHint] = useState("");
-  const [redactIdentifiers, setRedactIdentifiers] = useState(true);
-  const [defaultPreset, setDefaultPreset] = useState<TracePreset | null>(null);
-  const [activePresetId, setActivePresetId] = useState("default-sample");
-
-  const [result, setResult] = useState<GenerateResponse | null>(null);
-  const [oversightNotes, setOversightNotes] = useState<Record<string, string>>({});
-  const [oversightDecisions, setOversightDecisions] = useState<
-    Record<string, OversightDecisionRecord>
-  >({});
-  const [signatureEnvelope, setSignatureEnvelope] = useState<DetachedSignatureEnvelope | null>(
-    null
-  );
-  const [thresholds, setThresholds] = useState<{
-    maxErrorRate: number;
-    maxLatencyMs: number;
-    minConfidence: number;
-    maxRiskFlags: number;
-  }>({
-    maxErrorRate: 5,
-    maxLatencyMs: 2000,
-    minConfidence: 0.75,
-    maxRiskFlags: 2,
-  });
-  const [loading, setLoading] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
   const [evidenceFilter, setEvidenceFilter] = useState("");
   const [focusedSectionId, setFocusedSectionId] = useState<string | undefined>(undefined);
   const [inspected, setInspected] = useState<{ event: TraceEvent; mapping?: AIActMapping } | null>(
@@ -137,11 +76,18 @@ export default function App() {
   const [snapshots, setSnapshots] = useState<SavedSnapshot[]>(loadSnapshotsFromStorage);
   const [theme, setTheme] = useState<"dark" | "light">(loadInitialTheme);
 
+  const switchToOverview = useCallback(() => setView("overview"), []);
+  const pipeline = useTracePipeline({
+    onNotice: setNotice,
+    onError: setError,
+    onSwitchToOverview: switchToOverview,
+  });
+
   const { exporting, handleExport } = useExportActions({
-    technicalFile: result?.technicalFile ?? null,
-    risks: result?.risks ?? [],
-    oversightNotes,
-    oversightDecisions,
+    technicalFile: pipeline.result?.technicalFile ?? null,
+    risks: pipeline.result?.risks ?? [],
+    oversightNotes: pipeline.oversightNotes,
+    oversightDecisions: pipeline.oversightDecisions,
     onNotice: setNotice,
     onError: setError,
     onCloseMenu: () => setExportMenuOpen(false),
@@ -174,10 +120,6 @@ export default function App() {
     }
   }, [theme]);
 
-  const presets = useMemo(() => {
-    return defaultPreset ? [defaultPreset, ...EXTRA_PRESETS] : EXTRA_PRESETS;
-  }, [defaultPreset]);
-
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
@@ -203,364 +145,61 @@ export default function App() {
     }
   };
 
-  const runGenerate = async (overrides?: {
-    tracesText?: string;
-    systemName?: string;
-    systemVersion?: string;
-    provider?: string;
-    intendedPurpose?: string;
-    redactIdentifiers?: boolean;
-    formatHint?: string;
-    sourceName?: string;
-    thresholds?: {
-      maxErrorRate: number;
-      maxLatencyMs: number;
-      minConfidence: number;
-      maxRiskFlags: number;
-    };
-    switchToOverview?: boolean;
-    preserveWorkspace?: {
-      technicalFile: TechnicalFile | null;
-      risks: RiskItem[];
-      signatureEnvelope: DetachedSignatureEnvelope | null;
-    };
-  }) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const payload = {
-        tracesText: overrides?.tracesText ?? tracesText,
-        systemName: overrides?.systemName ?? systemName,
-        systemVersion: overrides?.systemVersion ?? systemVersion,
-        provider: overrides?.provider ?? provider,
-        intendedPurpose: overrides?.intendedPurpose ?? intendedPurpose,
-        redactIdentifiers: overrides?.redactIdentifiers ?? redactIdentifiers,
-        formatHint: overrides?.formatHint ?? (formatHint || undefined),
-        sourceName: overrides?.sourceName ?? "web-input",
-        thresholds: overrides?.thresholds ?? thresholds,
-      };
-      const res = await fetch("/api/v1/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error || `Generation failed (${res.status})`);
-      }
-      const data: GenerateResponse = await res.json();
-      if (overrides?.preserveWorkspace) {
-        setResult({
-          ...data,
-          technicalFile: overrides.preserveWorkspace.technicalFile ?? data.technicalFile,
-          risks:
-            overrides.preserveWorkspace.risks.length > 0
-              ? overrides.preserveWorkspace.risks
-              : data.risks,
-        });
-        setSignatureEnvelope(overrides.preserveWorkspace.signatureEnvelope);
-      } else {
-        setResult(data);
-        setSignatureEnvelope(null);
-      }
-      if (overrides?.switchToOverview) {
-        setView("overview");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate technical file");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch("/api/sample");
-        if (!res.ok) throw new Error("Failed to load sample traces");
-        const data = await res.json();
-        const preset: TracePreset = {
-          id: "default-sample",
-          label: "Default Sample Traces",
-          systemName: data.defaults?.systemName ?? "Demo High-Risk AI System",
-          systemVersion: data.defaults?.systemVersion ?? "1.0.0",
-          provider: data.defaults?.provider ?? "Cloud Dynasty Labs",
-          intendedPurpose:
-            data.defaults?.intendedPurpose ??
-            "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support.",
-          tracesText: data.tracesText ?? "",
-        };
-        setDefaultPreset(preset);
-        setSystemName(preset.systemName);
-        setSystemVersion(preset.systemVersion);
-        setProvider(preset.provider);
-        setIntendedPurpose(preset.intendedPurpose);
-        setTracesText(preset.tracesText);
-        await runGenerate({
-          tracesText: preset.tracesText,
-          systemName: preset.systemName,
-          systemVersion: preset.systemVersion,
-          provider: preset.provider,
-          intendedPurpose: preset.intendedPurpose,
-          redactIdentifiers: true,
-          sourceName: "sample_traces.jsonl",
-        });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to initialize workspace");
-      }
-    })();
-  }, []);
-
-  const handleSelectPreset = async (presetId: string) => {
-    const found = presets.find((p) => p.id === presetId);
-    if (!found) return;
-    setActivePresetId(found.id);
-    setFormatHint("");
-    setSystemName(found.systemName);
-    setSystemVersion(found.systemVersion);
-    setProvider(found.provider);
-    setIntendedPurpose(found.intendedPurpose);
-    setTracesText(found.tracesText);
-    await runGenerate({
-      tracesText: found.tracesText,
-      systemName: found.systemName,
-      systemVersion: found.systemVersion,
-      provider: found.provider,
-      intendedPurpose: found.intendedPurpose,
-      formatHint: "",
-      sourceName: `${found.id}.jsonl`,
-    });
-    setNotice(`Loaded ${found.label}`);
-  };
-
-  const handleUploadFile = async (file: File) => {
-    const lowerName = file.name.toLowerCase();
-    if (lowerName.endsWith(".zip")) {
-      setLoading(true);
-      setError(null);
-      try {
-        const buf = await file.arrayBuffer();
-        const zipBase64 = arrayBufferToBase64(buf);
-        const res = await fetch("/api/v1/ingest-zip", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            zipBase64,
-            fileName: file.name,
-            systemName,
-            systemVersion,
-            provider,
-            intendedPurpose,
-            redactIdentifiers,
-          }),
-        });
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new Error(body?.error || "Failed to ingest ZIP archive.");
-        }
-        const data: GenerateResponse = await res.json();
-        setResult(data);
-        setSignatureEnvelope(null);
-        setNotice(`Ingested archive ${file.name} (${data.events.length} events)`);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "ZIP ingestion failed");
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
-    const isStreamCandidate =
-      lowerName.endsWith(".ndjson") ||
-      (file.size > 4 * 1024 * 1024 && (lowerName.endsWith(".jsonl") || lowerName.endsWith(".csv")));
-    if (isStreamCandidate) {
-      setLoading(true);
-      setError(null);
-      try {
-        const streamFormat = lowerName.endsWith(".csv") ? "csv" : "jsonl";
-        const params = new URLSearchParams({
-          format: streamFormat,
-          redact: String(redactIdentifiers),
-          sourceName: file.name,
-          systemName,
-          systemVersion,
-          provider,
-          intendedPurpose,
-        });
-        const res = await fetch(`/api/v1/ingest-stream?${params.toString()}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": streamFormat === "csv" ? "text/csv" : "application/x-ndjson",
-          },
-          body: file,
-        });
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new Error(body?.error || `Stream ingestion failed (${res.status})`);
-        }
-        const data: GenerateResponse & {
-          stream_meta?: { bytes_read: number; truncated: boolean; format: string };
-        } = await res.json();
-        setResult(data);
-        setSignatureEnvelope(null);
-        setActivePresetId("default-sample");
-        setNotice(
-          `Stream-ingested ${file.name} (${data.events.length} events${
-            data.stream_meta?.truncated ? ", truncated at limit" : ""
-          })`
-        );
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Streaming ingestion failed");
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
-    const text = await file.text();
-    setTracesText(text);
-    setActivePresetId("default-sample");
-    await runGenerate({ tracesText: text, sourceName: file.name, formatHint: "" });
-    setNotice(`Imported ${file.name}`);
-  };
-
-  const handleUpdateSection = (
-    sectionId: string,
-    updates: Partial<Pick<TechnicalFileSection, "reviewer_notes" | "addressed_gaps">>
-  ) => {
-    setResult((prev) => {
-      if (!prev) return prev;
-      const sections = prev.technicalFile.sections.map((s) =>
-        s.section_id === sectionId
-          ? { ...s, ...updates, last_updated: new Date().toISOString() }
-          : s
-      );
-      return {
-        ...prev,
-        technicalFile: {
-          ...prev.technicalFile,
-          sections,
-        },
-      };
-    });
-  };
-
-  const handleUpdateRisk = (riskId: string, updates: Partial<RiskItem>, note: string) => {
-    setResult((prev) => {
-      if (!prev) return prev;
-      const risks = prev.risks.map((r) => {
-        if (r.risk_id !== riskId) return r;
-        const nextProb = updates.probability ?? r.probability;
-        const nextImp = updates.impact ?? r.impact;
-        const inherent = nextProb * nextImp;
-        return {
-          ...r,
-          ...updates,
-          inherent_score: inherent,
-          severity: severityFromScore(inherent),
-          history: [
-            ...r.history.slice(-10),
-            { timestamp: new Date().toISOString(), note },
-          ],
-        };
-      });
-      return { ...prev, risks };
-    });
-  };
-
-  const handleAddRisk = (title: string, category: string, probability: number, impact: number) => {
-    setResult((prev) => {
-      if (!prev) return prev;
-      const score = probability * impact;
-      const newRisk: RiskItem = {
-        risk_id: `RSK-${String(prev.risks.length + 1).padStart(3, "0")}`,
-        title,
-        category,
-        source_event_ids: [],
-        provenance: "manual",
-        probability,
-        impact,
-        inherent_score: score,
-        severity: severityFromScore(score),
-        mitigation: "",
-        residual_probability: null,
-        residual_impact: null,
-        residual_score: null,
-        owner: "Unassigned",
-        review_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-        status: "open",
-        rationale: "Manually added risk entry by compliance/engineering reviewer.",
-        history: [{ timestamp: new Date().toISOString(), note: "Created manually." }],
-      };
-      return { ...prev, risks: [newRisk, ...prev.risks] };
-    });
-    setNotice("Added risk item to register");
-  };
-
-  const liveMarkdown = useMemo(
-    () => (result ? buildLiveMarkdownPreview(result.technicalFile) : ""),
-    [result]
-  );
-
   const handleSaveSnapshot = () => {
-    if (!result) return;
+    if (!pipeline.result) return;
     const snap: SavedSnapshot = {
-      id: `${result.technicalFile.file_id}-${Date.now()}`,
+      id: `${pipeline.result.technicalFile.file_id}-${Date.now()}`,
       savedAt: new Date().toISOString(),
-      systemName: result.technicalFile.system_name,
-      systemVersion: result.technicalFile.system_version,
-      eventCount: result.events.length,
-      redacted: Boolean(result.technicalFile.evidence_packet?.redacted),
-      technicalFile: result.technicalFile,
+      systemName: pipeline.result.technicalFile.system_name,
+      systemVersion: pipeline.result.technicalFile.system_version,
+      eventCount: pipeline.result.events.length,
+      redacted: Boolean(pipeline.result.technicalFile.evidence_packet?.redacted),
+      technicalFile: pipeline.result.technicalFile,
     };
     persistSnapshots([snap, ...snapshots]);
     setNotice("Snapshot saved locally");
   };
 
   const handleRestoreSnapshot = (snap: SavedSnapshot) => {
-    setResult((prev) =>
+    pipeline.setResult((prev) =>
       prev ? { ...prev, technicalFile: snap.technicalFile } : prev
     );
-    setSystemName(snap.technicalFile.system_name);
-    setSystemVersion(snap.technicalFile.system_version);
-    setProvider(snap.technicalFile.provider);
-    setIntendedPurpose(snap.technicalFile.intended_purpose);
-    setSignatureEnvelope(null);
+    pipeline.setSystemName(snap.technicalFile.system_name);
+    pipeline.setSystemVersion(snap.technicalFile.system_version);
+    pipeline.setProvider(snap.technicalFile.provider);
+    pipeline.setIntendedPurpose(snap.technicalFile.intended_purpose);
+    pipeline.setSignatureEnvelope(null);
     setNotice(`Restored ${snap.systemName}`);
-  };
-
-  const handleDeleteSnapshot = (id: string) => {
-    persistSnapshots(snapshots.filter((s) => s.id !== id));
   };
 
   const handleSaveWorkspace = () => {
     upsertWorkspace({
-      systemName,
-      systemVersion,
-      provider,
-      intendedPurpose,
-      tracesText,
-      redactIdentifiers,
-      thresholds,
-      technicalFile: result?.technicalFile ?? null,
-      risks: result?.risks ?? [],
-      oversightNotes,
-      oversightDecisions,
-      signatureEnvelope,
+      systemName: pipeline.systemName,
+      systemVersion: pipeline.systemVersion,
+      provider: pipeline.provider,
+      intendedPurpose: pipeline.intendedPurpose,
+      tracesText: pipeline.tracesText,
+      redactIdentifiers: pipeline.redactIdentifiers,
+      thresholds: pipeline.thresholds,
+      technicalFile: pipeline.result?.technicalFile ?? null,
+      risks: pipeline.result?.risks ?? [],
+      oversightNotes: pipeline.oversightNotes,
+      oversightDecisions: pipeline.oversightDecisions,
+      signatureEnvelope: pipeline.signatureEnvelope,
     });
   };
 
   const handleNewWorkspace = () => {
     clearActiveWorkspace();
-    setSystemName("New AI System");
-    setSystemVersion("1.0.0");
-    setProvider("Cloud Dynasty Labs");
-    setIntendedPurpose("Describe the AI system's intended purpose and deployment context.");
-    setTracesText("");
-    setFormatHint("");
-    setOversightNotes({});
-    setOversightDecisions({});
-    setSignatureEnvelope(null);
+    pipeline.setSystemName("New AI System");
+    pipeline.setSystemVersion("1.0.0");
+    pipeline.setProvider("Cloud Dynasty Labs");
+    pipeline.setIntendedPurpose("Describe the AI system's intended purpose and deployment context.");
+    pipeline.setTracesText("");
+    pipeline.setFormatHint("");
+    pipeline.setOversightNotes({});
+    pipeline.setOversightDecisions({});
+    pipeline.setSignatureEnvelope(null);
     setView("pipeline");
     setNotice("Started new local AI system workspace");
   };
@@ -569,19 +208,19 @@ export default function App() {
     const ws = workspaces.find((w) => w.id === id);
     if (!ws) return;
     selectActiveWorkspaceId(ws.id);
-    setSystemName(ws.systemName);
-    setSystemVersion(ws.systemVersion);
-    setProvider(ws.provider);
-    setIntendedPurpose(ws.intendedPurpose);
-    setTracesText(ws.tracesText);
-    setRedactIdentifiers(ws.redactIdentifiers);
-    setThresholds(ws.thresholds);
-    setOversightNotes(ws.oversightNotes ?? {});
-    setOversightDecisions(ws.oversightDecisions ?? {});
-    setSignatureEnvelope(ws.signatureEnvelope ?? null);
+    pipeline.setSystemName(ws.systemName);
+    pipeline.setSystemVersion(ws.systemVersion);
+    pipeline.setProvider(ws.provider);
+    pipeline.setIntendedPurpose(ws.intendedPurpose);
+    pipeline.setTracesText(ws.tracesText);
+    pipeline.setRedactIdentifiers(ws.redactIdentifiers);
+    pipeline.setThresholds(ws.thresholds);
+    pipeline.setOversightNotes(ws.oversightNotes ?? {});
+    pipeline.setOversightDecisions(ws.oversightDecisions ?? {});
+    pipeline.setSignatureEnvelope(ws.signatureEnvelope ?? null);
 
     if (ws.tracesText.trim()) {
-      await runGenerate({
+      await pipeline.runGenerate({
         tracesText: ws.tracesText,
         systemName: ws.systemName,
         systemVersion: ws.systemVersion,
@@ -597,44 +236,11 @@ export default function App() {
         },
       });
     } else if (ws.technicalFile) {
-      setResult((prev) =>
+      pipeline.setResult((prev) =>
         prev ? { ...prev, technicalFile: ws.technicalFile!, risks: ws.risks } : prev
       );
     }
     setNotice(`Loaded workspace "${ws.systemName}"`);
-  };
-
-  const handleRecordOversightDecision = (
-    eventId: string,
-    status: OversightActionStatus,
-    operator: string,
-    note: string
-  ) => {
-    const timestamp = new Date().toISOString();
-    const cleanOperator = operator.trim() || "unassigned";
-    const cleanNote = note.trim();
-    setOversightDecisions((prev) => {
-      const existing = prev[eventId];
-      const history = [
-        ...(existing?.history ?? []),
-        { status, operator: cleanOperator, note: cleanNote, timestamp },
-      ].slice(-25);
-      return {
-        ...prev,
-        [eventId]: {
-          event_id: eventId,
-          status,
-          operator: cleanOperator,
-          note: cleanNote,
-          updated_at: timestamp,
-          history,
-        },
-      };
-    });
-    if (cleanNote) {
-      setOversightNotes((prev) => ({ ...prev, [eventId]: cleanNote }));
-    }
-    setNotice(`Recorded ${status} decision for ${eventId}`);
   };
 
   const navItems: Array<{ id: WorkspaceView; label: string }> = [
@@ -644,6 +250,22 @@ export default function App() {
     { id: "risk", label: "Risk & Analytics" },
     { id: "file", label: "Annex IV File" },
   ];
+
+  const primaryExports = EXPORT_ITEMS.filter((i) => i.group === "primary");
+  const csvExports = EXPORT_ITEMS.filter((i) => i.group === "csv");
+
+  const renderExportIcon = (kind: "pdf" | "docx" | "doc" | "json" | "csv") => {
+    if (kind === "json") return <FileCode2 className="h-3.5 w-3.5 text-cd-platinum" />;
+    if (kind === "docx") return <FileSpreadsheet className="h-3.5 w-3.5 text-cd-gold" />;
+    if (kind === "csv") return <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />;
+    return (
+      <FileText
+        className={`h-3.5 w-3.5 ${kind === "pdf" ? "text-cd-gold" : "text-cd-platinum"}`}
+      />
+    );
+  };
+
+  const { result } = pipeline;
 
   return (
     <div className="flex min-h-screen flex-col bg-cd-canvas text-cd-ivory">
@@ -699,87 +321,29 @@ export default function App() {
 
             {exportMenuOpen && (
               <div className="absolute right-0 mt-2 w-56 rounded-md border border-cd-border bg-cd-surface py-1 shadow-xl">
-                <button
-                  type="button"
-                  onClick={() => void handleExport("pdf")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
-                  PDF Report (.pdf)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("pdfa")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
-                  Archival PDF/A-2b (.pdf)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("risk-pdf")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
-                  Risk Assessment PDF (.pdf)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("audit-pdf")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
-                  Audit Trail PDF (.pdf)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("docx")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-gold" />
-                  Word Document (.docx)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("md")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileText className="h-3.5 w-3.5 text-cd-platinum" />
-                  Markdown (.md)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("json")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileCode2 className="h-3.5 w-3.5 text-cd-platinum" />
-                  Structured JSON (.json)
-                </button>
+                {primaryExports.map((item) => (
+                  <button
+                    key={item.format}
+                    type="button"
+                    onClick={() => void handleExport(item.format)}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                  >
+                    {renderExportIcon(item.kind)}
+                    {item.label}
+                  </button>
+                ))}
                 <div className="my-1 border-t border-cd-border" role="separator" />
-                <button
-                  type="button"
-                  onClick={() => void handleExport("csv")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />
-                  Evidence CSV (.csv)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("risks-csv")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />
-                  Risk Register CSV (.csv)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleExport("gaps-csv")}
-                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />
-                  Compliance Gaps CSV (.csv)
-                </button>
+                {csvExports.map((item) => (
+                  <button
+                    key={item.format}
+                    type="button"
+                    onClick={() => void handleExport(item.format)}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                  >
+                    {renderExportIcon(item.kind)}
+                    {item.label}
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -843,17 +407,19 @@ export default function App() {
                 snapshots={snapshots}
                 workspaces={workspaces}
                 activeWorkspaceId={activeWorkspaceId}
-                signatureEnvelope={signatureEnvelope}
+                signatureEnvelope={pipeline.signatureEnvelope}
                 onSaveWorkspace={handleSaveWorkspace}
                 onNewWorkspace={handleNewWorkspace}
                 onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
                 onDeleteWorkspace={deleteWorkspace}
                 onExportWorkspaces={exportWorkspaces}
                 onImportWorkspaces={(file) => void importWorkspaces(file)}
-                onUpdateSignature={setSignatureEnvelope}
+                onUpdateSignature={pipeline.setSignatureEnvelope}
                 onSaveSnapshot={handleSaveSnapshot}
                 onRestoreSnapshot={handleRestoreSnapshot}
-                onDeleteSnapshot={handleDeleteSnapshot}
+                onDeleteSnapshot={(id) =>
+                  persistSnapshots(snapshots.filter((s) => s.id !== id))
+                }
                 onJumpToEvidence={(filter) => {
                   setEvidenceFilter(filter ?? "");
                   setView("evidence");
@@ -869,32 +435,32 @@ export default function App() {
 
             {view === "pipeline" && (
               <PipelineView
-                systemName={systemName}
-                systemVersion={systemVersion}
-                provider={provider}
-                intendedPurpose={intendedPurpose}
-                tracesText={tracesText}
-                formatHint={formatHint}
-                redactIdentifiers={redactIdentifiers}
-                loading={loading}
+                systemName={pipeline.systemName}
+                systemVersion={pipeline.systemVersion}
+                provider={pipeline.provider}
+                intendedPurpose={pipeline.intendedPurpose}
+                tracesText={pipeline.tracesText}
+                formatHint={pipeline.formatHint}
+                redactIdentifiers={pipeline.redactIdentifiers}
+                loading={pipeline.loading}
                 error={error}
-                presets={presets}
-                activePresetId={activePresetId}
+                presets={pipeline.presets}
+                activePresetId={pipeline.activePresetId}
                 policyRules={result.policyRules}
                 ingestionReport={result.ingestionReport}
                 events={result.events}
                 onChangeMeta={(field, value) => {
-                  if (field === "systemName") setSystemName(value);
-                  if (field === "systemVersion") setSystemVersion(value);
-                  if (field === "provider") setProvider(value);
-                  if (field === "intendedPurpose") setIntendedPurpose(value);
+                  if (field === "systemName") pipeline.setSystemName(value);
+                  if (field === "systemVersion") pipeline.setSystemVersion(value);
+                  if (field === "provider") pipeline.setProvider(value);
+                  if (field === "intendedPurpose") pipeline.setIntendedPurpose(value);
                 }}
-                onChangeTraces={setTracesText}
-                onChangeFormatHint={setFormatHint}
-                onToggleRedact={setRedactIdentifiers}
-                onSelectPreset={(id) => void handleSelectPreset(id)}
-                onUploadFile={(file) => void handleUploadFile(file)}
-                onGenerate={() => void runGenerate({ switchToOverview: true })}
+                onChangeTraces={pipeline.setTracesText}
+                onChangeFormatHint={pipeline.setFormatHint}
+                onToggleRedact={pipeline.setRedactIdentifiers}
+                onSelectPreset={(id) => void pipeline.handleSelectPreset(id)}
+                onUploadFile={(file) => void pipeline.handleUploadFile(file)}
+                onGenerate={() => void pipeline.runGenerate({ switchToOverview: true })}
               />
             )}
 
@@ -904,12 +470,12 @@ export default function App() {
                 technicalFile={result.technicalFile}
                 events={result.events}
                 mappings={result.mappings}
-                oversightNotes={oversightNotes}
-                oversightDecisions={oversightDecisions}
+                oversightNotes={pipeline.oversightNotes}
+                oversightDecisions={pipeline.oversightDecisions}
                 onUpdateOversightNote={(eventId, note) =>
-                  setOversightNotes((prev) => ({ ...prev, [eventId]: note }))
+                  pipeline.setOversightNotes((prev) => ({ ...prev, [eventId]: note }))
                 }
-                onRecordOversightDecision={handleRecordOversightDecision}
+                onRecordOversightDecision={pipeline.handleRecordOversightDecision}
                 initialFilter={evidenceFilter}
                 onSelectEvent={(event, mapping) => setInspected({ event, mapping })}
               />
@@ -921,13 +487,13 @@ export default function App() {
                 workspaces={workspaces}
                 risks={result.risks}
                 analytics={result.analytics}
-                thresholds={thresholds}
-                applyingThresholds={loading}
-                onUpdateRisk={handleUpdateRisk}
-                onAddRisk={handleAddRisk}
+                thresholds={pipeline.thresholds}
+                applyingThresholds={pipeline.loading}
+                onUpdateRisk={pipeline.handleUpdateRisk}
+                onAddRisk={pipeline.handleAddRisk}
                 onApplyThresholds={(nextThresholds) => {
-                  setThresholds(nextThresholds);
-                  void runGenerate({ thresholds: nextThresholds });
+                  pipeline.setThresholds(nextThresholds);
+                  void pipeline.runGenerate({ thresholds: nextThresholds });
                   setNotice("Updated analytics alert thresholds");
                 }}
               />
@@ -936,9 +502,9 @@ export default function App() {
             {view === "file" && (
               <TechnicalFileView
                 technicalFile={result.technicalFile}
-                markdown={liveMarkdown}
+                markdown={pipeline.liveMarkdown}
                 initialSectionId={focusedSectionId}
-                onUpdateSection={handleUpdateSection}
+                onUpdateSection={pipeline.handleUpdateSection}
               />
             )}
           </>
