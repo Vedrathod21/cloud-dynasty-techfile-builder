@@ -72,7 +72,12 @@ export function registerCryptoRoutes(router: express.Router, ctx: RouteContext):
       res.json(envelope);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to sign evidence packet manifest.";
-      const status = /External KMS/i.test(msg) ? 502 : 500;
+      const status =
+        /Invalid GCP KMS|Invalid AWS KMS|configured without|Google service account/i.test(msg)
+          ? 503
+          : /External KMS|GCP Cloud KMS|AWS KMS|Google OAuth|GCE metadata/i.test(msg)
+          ? 502
+          : 500;
       res.status(status).json({ error: msg });
     }
   });
@@ -96,7 +101,7 @@ export function registerCryptoRoutes(router: express.Router, ctx: RouteContext):
 
       res.json(verifyEvidenceManifestSignature(checked.packet, envelope));
     } catch {
-      res.status(400).json({ error: "Failed to verify detached Ed25519 signature." });
+      res.status(400).json({ error: "Failed to verify detached cryptographic signature." });
     }
   });
 }

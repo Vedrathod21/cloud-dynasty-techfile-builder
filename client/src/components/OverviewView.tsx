@@ -169,7 +169,10 @@ export function OverviewView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ evidencePacket: technicalFile.evidence_packet }),
       });
-      if (!res.ok) throw new Error("Ed25519 manifest signing failed");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || "Manifest signing failed");
+      }
       const envelope: DetachedSignatureEnvelope = await res.json();
       onUpdateSignature(envelope);
     } catch (err) {
@@ -324,9 +327,14 @@ export function OverviewView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-cd-silver">
                   <KeyRound className="h-3.5 w-3.5 text-cd-gold" />
-                  <span>Ed25519 key: {signatureEnvelope.key_id}</span>
+                  <span>
+                    {signatureEnvelope.algorithm} key: {signatureEnvelope.key_id}
+                  </span>
                   <span aria-hidden="true">·</span>
-                  <span>source: {signatureEnvelope.key_source}</span>
+                  <span>
+                    source: {signatureEnvelope.key_source}
+                    {signatureEnvelope.kms_provider ? ` (${signatureEnvelope.kms_provider})` : ""}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>signed: {signatureEnvelope.signed_at.slice(0, 19).replace("T", " ")}Z</span>
                 </div>

@@ -62,9 +62,23 @@ export function buildOpenApiSpec() {
             "authenticity_notice",
           ],
           properties: {
-            algorithm: { type: "string", enum: ["ed25519"] },
+            algorithm: {
+              type: "string",
+              enum: [
+                "ed25519",
+                "ecdsa-p256-sha256",
+                "ecdsa-p384-sha384",
+                "rsa-pss-sha256",
+                "rsa-pkcs1-sha256",
+              ],
+            },
             key_id: { type: "string" },
-            key_source: { type: "string", enum: ["env_configured", "ephemeral_session"] },
+            key_source: {
+              type: "string",
+              enum: ["external_kms", "env_configured", "ephemeral_session"],
+            },
+            kms_provider: { type: "string" },
+            kms_algorithm: { type: "string" },
             signed_at: { type: "string", format: "date-time" },
             packet_id: { type: "string" },
             manifest_root_hash: { type: "string" },
@@ -251,7 +265,8 @@ export function buildOpenApiSpec() {
       "/verify-signature": {
         post: {
           tags: ["Cryptography"],
-          summary: "Verify a detached Ed25519 signature envelope against an evidence packet",
+          summary:
+            "Verify a detached Ed25519, ECDSA, or RSA signature envelope against an evidence packet",
           responses: {
             "200": { description: "Signature verification result" },
             "400": { description: "Missing packet or signature envelope" },

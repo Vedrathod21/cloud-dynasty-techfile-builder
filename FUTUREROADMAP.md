@@ -24,12 +24,12 @@ This roadmap tracks planned **enterprise persistence & hosted multi-user capabil
 
 *(Note: Firebase Firestore setup was declined by the project owner; the app remains offline/local-first for workspace persistence until Cloud SQL / PostgreSQL is explicitly requested.)*
 
-## Planned Phase H — Enterprise Ecosystem Extensions
+## Shipped Enterprise Extensions (Phases H & I)
 
-- **External Key Management (KMS / HSM):** Replace ephemeral or env-var Ed25519 keys with AWS KMS, Google Cloud KMS, or Sigstore/Cosign signing and X.509 certificate chains for legally binding issuer authenticity.
-- **Live Observability Connectors:** Read-only webhook/pull connectors for OpenTelemetry Collector, Datadog, cloud logging exports, and SIEM pipelines (added only with real testable credentials).
-- **Distributed Rate Limiting & Background Workers:** Redis-backed rate limiting and async job queues for multi-hundred-megabyte compliance report builds.
-- **PDF/A Archival Output & Automated Drift Regression:** Long-term archival PDF/A formatting and cross-version model drift alerting across historical trace batches.
+- **Native Cloud KMS Signing (`src/techfile/kms.ts`):** Native Google Cloud KMS (OAuth2 / RS256 service account JWT) and AWS KMS (SigV4) signing alongside HTTPS webhook KMS, with multi-algorithm verification (`Ed25519`, `ECDSA P-256/P-384`, `RSA-PSS/PKCS1`).
+- **Live Observability Connectors (`src/techfile/connectors.ts`):** Authenticated OpenTelemetry OTLP/JSON and SIEM webhook ingestion endpoints (`/api/v1/ingest-otel`, `/api/v1/ingest-siem`).
+- **Distributed Rate Limiting & Background Workers (`src/techfile/rateLimiter.ts`, `src/techfile/jobQueue.ts`):** Redis REST rate-limit store and async `202` report export queue.
+- **Strict ISO 19005-2 PDF/A-2b & Drift Comparison (`src/techfile/reports/pdfa.ts`, `src/techfile/drift.ts`):** Embedded sRGB IEC61966-2.1 ICC OutputIntent, subsetted TrueType fonts, uncompressed XMP identification packet, and cross-batch drift reporting.
 
 ---
 

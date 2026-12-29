@@ -37,7 +37,9 @@ export function registerSystemRoutes(router: express.Router, ctx: RouteContext):
         auth_methods: ["Authorization: Bearer", "X-Techfile-Signature (HMAC-SHA256)"],
       },
       job_queue: ctx.exportJobQueue.getStats(),
-      archival_exports: ["pdfa (PDF/A-2b XMP metadata profile)"],
+      archival_exports: [
+        "pdfa (ISO 19005-2 PDF/A-2b: embedded sRGB ICC OutputIntent, subsetted TrueType fonts, XMP pdfaid)",
+      ],
     });
   });
 

@@ -70,7 +70,8 @@ export function parseBoldRuns(text: string, color?: string, size = 20): TextRun[
 export function stampPdfHeadersAndFooters(
   doc: PDFKit.PDFDocument,
   headerText: string,
-  startPageIndex = 1
+  startPageIndex = 1,
+  fontName = "Helvetica"
 ): void {
   const range = doc.bufferedPageRange();
   const totalPages = range.count;
@@ -81,7 +82,7 @@ export function stampPdfHeadersAndFooters(
     doc.page.margins.top = 0;
     doc.page.margins.bottom = 0;
     doc
-      .font("Helvetica")
+      .font(fontName)
       .fontSize(7.5)
       .fillColor("#777777")
       .text(headerText, 50, 24, {
@@ -90,7 +91,7 @@ export function stampPdfHeadersAndFooters(
         lineBreak: false,
       });
     doc
-      .font("Helvetica")
+      .font(fontName)
       .fontSize(7.5)
       .fillColor("#777777")
       .text(`Page ${i + 1} of ${totalPages}`, 50, doc.page.height - 32, {

@@ -2,7 +2,13 @@
 
 All notable changes to **Cloud Dynasty TECHFILE BUILDER** are documented in this file.
 
-## [2.1.0] — 2026-12-28
+## [2.1.0] — 2026-12-29
+
+### Phase I — Native Cloud KMS & Strict ISO 19005-2 PDF/A-2b
+- **Native Google Cloud KMS & AWS KMS Signing (`src/techfile/kms.ts`):** Added first-class Google Cloud KMS (`TECHFILE_GCP_KMS_KEY_VERSION`, OAuth2 token or RS256 Service Account JWT exchange, `publicKey` + `:asymmetricSign`) and AWS KMS (`TECHFILE_AWS_KMS_KEY_ID`, `AWS_REGION`, pure-Node AWS SigV4 request signing, `TrentService.GetPublicKey` + `TrentService.Sign`) alongside external HTTPS webhooks and local Ed25519. Unified canonical manifest payload construction via `buildSignablePayload()` and wired CLI `--sign` through `signEvidenceManifestWithProvider()`.
+- **Multi-Algorithm Signature Verification (`src/techfile/signing.ts`):** Upgraded `verifyEvidenceManifestSignature()` and OpenAPI schemas to verify `ed25519`, `ecdsa-p256-sha256`, `ecdsa-p384-sha384`, `rsa-pss-sha256`, and `rsa-pkcs1-sha256` envelopes with algorithm/provider attribution in `OverviewView`.
+- **Strict ISO 19005-2 PDF/A-2b (`src/techfile/reports/pdfa.ts`, `helpers.ts`):** Switched `buildPdfABuffer()` to PDFKit's native `subset: "PDF/A-2b"` embedding the `sRGB IEC61966-2.1` ICC `OutputIntent` (`GTS_PDFA1`), uncompressed XMP `pdfaid:part=2`/`conformance=B`, trailer `/ID`, opaque color fills, and 100% embedded subsetted TrueType fonts (zero unembedded Standard 14 Helvetica fonts), paired with `inspectPdfACompliance()`.
+- **Tests:** Added `tests/phasei.test.ts` validating real RS256 OAuth2 + ECDSA P-256 GCP KMS verification, AWS SigV4 + RSA-PSS AWS KMS verification, fail-closed `503` `/api/v1/sign` behavior, and all 10 ISO 19005-2 PDF/A-2b structural invariants.
 
 ### Phase H2 — Code Hygiene & CI Readiness
 - **Modular Express 5 Route Decomposition (`src/routes/*`):** Split `server.ts` into domain route modules (`system.ts`, `ingestion.ts`, `crypto.ts`, `exports.ts`, `governance.ts`, `enterprise.ts`), shared `RouteContext` (`context.ts`), and router composer (`index.ts`), reducing `server.ts` to 115 lines while keeping `createApp()` and `/api/v1/*` + `/api/*` aliases unchanged and unifying sync/async export rendering.

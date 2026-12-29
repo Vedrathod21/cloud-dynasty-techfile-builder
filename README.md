@@ -12,9 +12,9 @@ Engineering teams already emit logs, telemetry, and runtime traces. Compliance a
 
 1. **Ingest** JSON, JSONL, CSV, YAML, XML, free-form logs, bounded ZIP archives, or **streamed** large NDJSON/CSV logs (up to 50 MB / 50k records) with strict timestamp validation, duplicate detection, and data quality scoring.
 2. **Map** runtime events to EU AI Act Articles 9–15, Annex IV sections (S1–S9), and cross-framework traceability modules (**ISO/IEC 42001**, **ISO/IEC 23894**, **NIST AI RMF**, **GDPR**) — explicitly distinguishing `detected`, `inferred`, `manual`, `missing`, and `requires_verification` states.
-3. **Verify Integrity & Sign** using deep canonical JSON serialization, full 64-character SHA-256 digests, a tamper-evident hash chain, a technical-file manifest root hash, and optional **detached Ed25519 signatures** (env-configured PEM key or clearly labeled ephemeral session key).
+3. **Verify Integrity & Sign** using deep canonical JSON serialization, full 64-character SHA-256 digests, a tamper-evident hash chain, a technical-file manifest root hash, and optional **detached digital signatures** via **native Google Cloud KMS**, **native AWS KMS (SigV4)**, external HTTPS KMS webhooks, or local Ed25519 keys (`Ed25519`, `ECDSA P-256/P-384`, `RSA-PSS/PKCS1`).
 4. **Manage Systems, Risks & Oversight** with an **offline local multi-system workspace** (`localStorage`), formal oversight **approve / reject / escalate** workflows with operator attribution and audit history, an evidence-seeded 5×5 risk register (residual risk remains `unset` until entered by a human reviewer), model version comparison, hourly UTC timelines, and configurable alert thresholds.
-5. **Export Reports & Run Headlessly (10 Formats)** with Cloud Dynasty branding via web UI, REST API (`/api/v1/*` + OpenAPI 3.1), async job queue, or the **Node.js CLI**: **PDF** (cover page, dynamic TOC, `Page X of Y`), **Archival PDF/A-2b profile**, **Risk Assessment PDF**, **Audit Trail PDF**, **DOCX** (editable with headers/footers), **Markdown**, **JSON**, and formula-safe **CSV** exports (`evidence`, `risks`, and `compliance gaps`).
+5. **Export Reports & Run Headlessly (10 Formats)** with Cloud Dynasty branding via web UI, REST API (`/api/v1/*` + OpenAPI 3.1), async job queue, or the **Node.js CLI**: **PDF** (cover page, dynamic TOC, `Page X of Y`), **Strict ISO 19005-2 PDF/A-2b** (embedded sRGB ICC OutputIntent + subsetted TrueType fonts + XMP), **Risk Assessment PDF**, **Audit Trail PDF**, **DOCX** (editable with headers/footers), **Markdown**, **JSON**, and formula-safe **CSV** exports (`evidence`, `risks`, and `compliance gaps`).
 
 > **Disclaimer:** This software generates an audit-oriented documentation starting point from runtime traces. It does **not** constitute legal advice, a formal conformity assessment, or a signed EU Declaration of Conformity. SHA-256 digests verify content *integrity*, not legal *authenticity* without an external digital signature / PKI certificate.
 
@@ -127,8 +127,9 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 │   ├── phasef.test.ts                # Ed25519, streaming, CLI & /api/v1 tests
 │   ├── phasef2.test.ts               # Strict integrity, caps, backup & 50k stream benchmark
 │   ├── phasef3.test.ts               # PDF presets, rule packs, drift & CLI tests
-│   ├── phaseh.test.ts                # KMS, Redis limiter, OTel/SIEM, PDF/A & job queue tests
-│   └── phaseh2.test.ts               # Modular router parity & esbuild server bundle tests
+│   ├── phaseh.test.ts                # KMS webhook, Redis limiter, OTel/SIEM, PDF/A & job queue tests
+│   ├── phaseh2.test.ts               # Modular router parity & esbuild server bundle tests
+│   └── phasei.test.ts                # Native GCP/AWS Cloud KMS & strict ISO PDF/A-2b tests
 ├── .env.example
 ├── FUTUREROADMAP.md
 └── CHANGELOG.md

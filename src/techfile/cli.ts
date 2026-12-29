@@ -25,10 +25,10 @@ import { ReportBuilder } from "./report";
 import { verifyEvidencePacket } from "./integrity";
 import {
   generateEd25519KeyPairPem,
-  signEvidenceManifest,
   verifyEvidenceManifestSignature,
   type DetachedSignatureEnvelope,
 } from "./signing";
+import { signEvidenceManifestWithProvider } from "./kms";
 import { buildOpenApiSpec } from "./openapi";
 import { sanitizeDownloadFilename } from "./validation";
 import { diffRulePacks, validateRulePack } from "./rulePacks";
@@ -402,7 +402,7 @@ export async function runCli(argv: string[]): Promise<void> {
   }
 
   if (args.sign && technicalFile.evidence_packet) {
-    const env = signEvidenceManifest(technicalFile.evidence_packet);
+    const env = await signEvidenceManifestWithProvider(technicalFile.evidence_packet);
     const sigPath = path.join(outDir, `${baseName}_signature.json`);
     await fsp.writeFile(sigPath, JSON.stringify(env, null, 2), "utf-8");
     writtenFiles.push(path.relative(process.cwd(), sigPath));

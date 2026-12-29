@@ -1,24 +1,48 @@
 /**
- * Detached Ed25519 digital signature engine (Node.js built-in node:crypto).
+ * Detached digital signature engine (Node.js built-in node:crypto).
  *
  * Clearly distinguishes:
  * - SHA-256 hashes/hash chains -> content integrity
- * - Ed25519 detached signatures -> issuer authenticity for the signed manifest
+ * - Detached asymmetric signatures -> issuer authenticity for the signed manifest
+ *
+ * Supported algorithms:
+ * - Local / Webhook: ed25519
+ * - Native Cloud KMS (GCP Cloud KMS / AWS KMS):
+ *   ecdsa-p256-sha256, ecdsa-p384-sha384, rsa-pss-sha256, rsa-pkcs1-sha256, ed25519
  *
  * Key sourcing (zero hardcoded secrets):
- * - Prefers server env vars: TECHFILE_SIGNING_PRIVATE_KEY_PEM (+ optional TECHFILE_SIGNING_PUBLIC_KEY_PEM / TECHFILE_SIGNING_KEY_ID)
- * - Falls back to an ephemeral in-memory key pair clearly flagged with key_source: "ephemeral_session"
- *   so reviewers never mistake a demo/session signature for an org-issued HSM/KMS signature.
+ * - Native Cloud KMS (GCP / AWS) or HTTPS KMS webhook when configured
+ * - Server env vars: TECHFILE_SIGNING_PRIVATE_KEY_PEM (+ optional PUBLIC_KEY_PEM / KEY_ID)
+ * - Ephemeral in-memory Ed25519 key pair clearly flagged key_source: "ephemeral_session"
  */
 
 import crypto from "node:crypto";
 import { canonicalJson, sha256Hex } from "./integrity";
 import type { EvidencePacket } from "./models";
 
+export type SignatureAlgorithm =
+  | "ed25519"
+  | "ecdsa-p256-sha256"
+  | "ecdsa-p384-sha384"
+  | "rsa-pss-sha256"
+  | "rsa-pkcs1-sha256";
+
+export type KeySource = "external_kms" | "env_configured" | "ephemeral_session";
+
+export const SUPPORTED_SIGNATURE_ALGORITHMS = new Set<string>([
+  "ed25519",
+  "ecdsa-p256-sha256",
+  "ecdsa-p384-sha384",
+  "rsa-pss-sha256",
+  "rsa-pkcs1-sha256",
+]);
+
 export interface DetachedSignatureEnvelope {
-  algorithm: "ed25519";
+  algorithm: SignatureAlgorithm | string;
   key_id: string;
-  key_source: "env_configured" | "ephemeral_session";
+  key_source: KeySource;
+  kms_provider?: string;
+  kms_algorithm?: string;
   signed_at: string;
   packet_id: string;
   manifest_root_hash: string;
@@ -116,7 +140,7 @@ export function generateEd25519KeyPairPem(): {
   };
 }
 
-function buildSignablePayload(packet: EvidencePacket): string {
+export function buildSignablePayload(packet: EvidencePacket): string {
   return canonicalJson({
     packet_id: packet.packet_id,
     system_name: packet.system_name,
@@ -152,28 +176,72 @@ export function signEvidenceManifest(packet: EvidencePacket): DetachedSignatureE
   };
 }
 
+function verifySignatureByAlgorithm(
+  algorithm: string,
+  payloadBuf: Buffer,
+  publicKey: crypto.KeyObject,
+  sigBuf: Buffer
+): boolean {
+  switch (algorithm) {
+    case "ed25519":
+      return crypto.verify(null, payloadBuf, publicKey, sigBuf);
+    case "ecdsa-p256-sha256":
+      return crypto.verify("sha256", payloadBuf, publicKey, sigBuf);
+    case "ecdsa-p384-sha384":
+      return crypto.verify("sha384", payloadBuf, publicKey, sigBuf);
+    case "rsa-pss-sha256":
+      return crypto.verify(
+        "sha256",
+        payloadBuf,
+        {
+          key: publicKey,
+          padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
+        },
+        sigBuf
+      );
+    case "rsa-pkcs1-sha256":
+      return crypto.verify(
+        "sha256",
+        payloadBuf,
+        {
+          key: publicKey,
+          padding: crypto.constants.RSA_PKCS1_PADDING,
+        },
+        sigBuf
+      );
+    default:
+      return false;
+  }
+}
+
 export function verifyEvidenceManifestSignature(
   packet: EvidencePacket,
   envelope: DetachedSignatureEnvelope
 ): SignatureVerificationResult {
+  const normalizedAlgo =
+    typeof envelope?.algorithm === "string" ? envelope.algorithm.trim().toLowerCase() : "unknown";
+
   const baseNotice =
-    envelope.key_source === "env_configured"
+    envelope?.key_source === "external_kms"
+      ? `Managed KMS/HSM (${normalizedAlgo}) signature verification checks cryptographic validity against the KMS public key. Confirm signer IAM/certificate chain in your cloud key registry.`
+      : envelope?.key_source === "env_configured"
       ? "Ed25519 signature verification checks mathematical validity against the supplied public key. Confirm signer identity via your trusted key registry."
       : "Signature was created with an ephemeral session key. Cryptographic verification confirms the manifest has not changed since signing, not external legal identity.";
 
   if (
     !envelope ||
-    envelope.algorithm !== "ed25519" ||
+    !SUPPORTED_SIGNATURE_ALGORITHMS.has(normalizedAlgo) ||
     typeof envelope.signature_base64 !== "string" ||
     typeof envelope.public_key_pem !== "string" ||
     !envelope.signature_base64 ||
     !envelope.public_key_pem ||
     envelope.signature_base64.length > 1024 ||
-    envelope.public_key_pem.length > 4096
+    envelope.public_key_pem.length > 8192
   ) {
     return {
       valid: false,
-      algorithm: envelope?.algorithm ?? "unknown",
+      algorithm: normalizedAlgo,
       key_id: envelope?.key_id ?? "",
       key_source: envelope?.key_source ?? "unknown",
       manifest_matches_packet: false,
@@ -198,12 +266,17 @@ export function verifyEvidenceManifestSignature(
   try {
     const publicKey = crypto.createPublicKey(envelope.public_key_pem);
     const sigBuf = Buffer.from(envelope.signature_base64, "base64");
-    signatureVerified = crypto.verify(null, Buffer.from(payload, "utf-8"), publicKey, sigBuf);
+    signatureVerified = verifySignatureByAlgorithm(
+      normalizedAlgo,
+      Buffer.from(payload, "utf-8"),
+      publicKey,
+      sigBuf
+    );
     if (!signatureVerified) {
-      reason = "Ed25519 signature did not verify against the packet manifest.";
+      reason = `Detached ${normalizedAlgo} signature did not verify against the packet manifest.`;
     }
   } catch {
-    reason = "Invalid Ed25519 public key or signature encoding.";
+    reason = `Invalid ${normalizedAlgo} public key or signature encoding.`;
   }
 
   if (!manifestMatches && !reason) {
@@ -214,7 +287,7 @@ export function verifyEvidenceManifestSignature(
 
   return {
     valid: manifestMatches && digestMatches && signatureVerified,
-    algorithm: envelope.algorithm,
+    algorithm: normalizedAlgo,
     key_id: envelope.key_id,
     key_source: envelope.key_source,
     manifest_matches_packet: manifestMatches,
