@@ -88,7 +88,8 @@ export function registerExportRoutes(router: express.Router, ctx: RouteContext):
       res.setHeader("Content-Type", artifact.contentType);
       res.setHeader("Content-Disposition", `attachment; filename="${artifact.filename}"`);
       res.send(artifact.buffer);
-    } catch {
+    } catch (err) {
+      console.error("[TECHFILE EXPORT ERROR]", err);
       res.status(500).json({ error: "Failed to generate requested export report." });
     }
   });

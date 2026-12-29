@@ -6,7 +6,8 @@
   "description": "Cloud Dynasty TECHFILE BUILDER — Convert runtime traces into EU AI Act audit-ready technical files",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build": "vite build && npm run build:api",
+    "build:api": "esbuild src/vercelEntry.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.mjs",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs",
     "start": "tsx server.ts",
     "start:dist": "node dist-server/server.mjs",

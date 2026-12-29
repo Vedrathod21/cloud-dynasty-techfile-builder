@@ -78,9 +78,27 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
       res: express.Response,
       _next: express.NextFunction
     ) => {
-      console.error("[TECHFILE API ERROR]", err);
+      const statusObj = err as { status?: number; statusCode?: number; type?: string } | null;
+      const rawStatus =
+        typeof statusObj?.status === "number"
+          ? statusObj.status
+          : typeof statusObj?.statusCode === "number"
+          ? statusObj.statusCode
+          : 500;
+      const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
+      if (status >= 500) {
+        console.error("[TECHFILE API ERROR]", err);
+      }
       if (res.headersSent) return;
-      res.status(500).json({ error: "Internal API error." });
+      if (statusObj?.type === "entity.parse.failed") {
+        res.status(400).json({ error: "Invalid JSON request body." });
+        return;
+      }
+      if (statusObj?.type === "entity.too.large" || status === 413) {
+        res.status(413).json({ error: "Request payload exceeds maximum allowed size." });
+        return;
+      }
+      res.status(status).json({ error: status >= 500 ? "Internal API error." : "Invalid request." });
     }
   );
 

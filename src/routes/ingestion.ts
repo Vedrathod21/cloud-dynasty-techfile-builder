@@ -25,7 +25,8 @@ export function registerIngestionRoutes(router: express.Router, ctx: RouteContex
         formatHint: d.formatHint,
       });
       res.json(ctx.buildBundle(events, report, d));
-    } catch {
+    } catch (err) {
+      console.error("[TECHFILE GENERATE ERROR]", err);
       res.status(500).json({ error: "Failed to process traces and build technical file." });
     }
   });
