@@ -9,6 +9,7 @@ import { formatOversightNotesForExport } from "../workspaceStore";
 
 export type ExportFormat =
   | "pdf"
+  | "pdfa"
   | "risk-pdf"
   | "audit-pdf"
   | "docx"
@@ -20,6 +21,7 @@ export type ExportFormat =
 
 const EXPORT_FALLBACK_FILENAMES: Record<ExportFormat, (fileId: string) => string> = {
   pdf: (id) => `${id}_technical_file.pdf`,
+  pdfa: (id) => `${id}_technical_file_pdfa2b.pdf`,
   "risk-pdf": (id) => `${id}_risk_assessment.pdf`,
   "audit-pdf": (id) => `${id}_audit_trail.pdf`,
   docx: (id) => `${id}_technical_file.docx`,

@@ -57,6 +57,7 @@ const SUPPORTED_FORMATS = new Set([
   "json",
   "docx",
   "pdf",
+  "pdfa",
   "risk-pdf",
   "audit-pdf",
   "csv",
@@ -163,7 +164,7 @@ function printHelp(): void {
       "Cloud Dynasty TECHFILE BUILDER CLI (v2.1.0)",
       "",
       "Commands:",
-      "  generate (default)  -i <trace-file> [-o output] [--format md,json,pdf,risk-pdf,audit-pdf,docx,csv,risks-csv,gaps-csv]",
+      "  generate (default)  -i <trace-file> [-o output] [--format md,json,pdf,pdfa,risk-pdf,audit-pdf,docx,csv,risks-csv,gaps-csv]",
       "                      [--system NAME] [--version VER] [--provider ORG] [--purpose TEXT]",
       "                      [--no-redact] [--stream] [--sign]",
       "  verify              <technical_file.json> [signature.json] [--allow-legacy]",
@@ -313,7 +314,7 @@ export async function runCli(argv: string[]): Promise<void> {
 
   if (args.formats.length === 0) {
     throw new Error(
-      "No valid export formats provided. Choose from: md,json,docx,pdf,risk-pdf,audit-pdf,csv,risks-csv,gaps-csv"
+      "No valid export formats provided. Choose from: md,json,docx,pdf,pdfa,risk-pdf,audit-pdf,csv,risks-csv,gaps-csv"
     );
   }
 
@@ -387,6 +388,9 @@ export async function runCli(argv: string[]): Promise<void> {
     } else if (fmt === "pdf") {
       target = path.join(outDir, `${baseName}_technical_file.pdf`);
       await fsp.writeFile(target, await rb.toPdfBuffer());
+    } else if (fmt === "pdfa") {
+      target = path.join(outDir, `${baseName}_technical_file_pdfa2b.pdf`);
+      await fsp.writeFile(target, await rb.toPdfABuffer());
     } else if (fmt === "risk-pdf") {
       target = path.join(outDir, `${baseName}_risk_assessment.pdf`);
       await fsp.writeFile(target, await rb.toRiskPdfBuffer());

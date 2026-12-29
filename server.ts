@@ -21,8 +21,17 @@ import { buildAnalytics } from "./src/techfile/analytics";
 import { diffRulePacks, validateRulePack } from "./src/techfile/rulePacks";
 import { compareBatchSnapshots, extractSnapshotFromTechnicalFile } from "./src/techfile/drift";
 import {
+  getActiveSigningProviderStatus,
+  signEvidenceManifestWithProvider,
+} from "./src/techfile/kms";
+import {
+  createDefaultRateLimitStore,
+  createDistributedRateLimiter,
+} from "./src/techfile/rateLimiter";
+import { parseOtlpJsonToEvents, verifyWebhookRequestAuth } from "./src/techfile/connectors";
+import { ExportJobQueue } from "./src/techfile/jobQueue";
+import {
   MAX_ZIP_BASE64_BYTES,
-  createRateLimiter,
   sanitizeDownloadFilename,
   sanitizeString,
   validateEvidencePacketPayload,
@@ -31,7 +40,13 @@ import {
   validateRisksPayload,
   validateTechnicalFilePayload,
 } from "./src/techfile/validation";
-import type { EvidencePacket, IngestionReport, TechnicalFile, TraceEvent } from "./src/techfile/models";
+import type {
+  EvidencePacket,
+  IngestionReport,
+  RiskItem,
+  TechnicalFile,
+  TraceEvent,
+} from "./src/techfile/models";
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
@@ -114,12 +129,94 @@ export async function createApp(options: CreateAppOptions = {}) {
     };
   }
 
+  const exportJobQueue = new ExportJobQueue();
+
+  async function renderExportArtifact(
+    format: string,
+    tf: TechnicalFile,
+    risks: RiskItem[],
+    oversightNotes: Record<string, string>
+  ): Promise<{ buffer: Buffer; filename: string; contentType: string } | null> {
+    const rb = new ReportBuilder(tf, { risks, oversightNotes });
+    const baseName = sanitizeDownloadFilename(tf.file_id);
+    switch (format) {
+      case "md":
+        return {
+          buffer: Buffer.from(rb.toMarkdown(), "utf-8"),
+          filename: `${baseName}_technical_file.md`,
+          contentType: "text/markdown; charset=utf-8",
+        };
+      case "json":
+        return {
+          buffer: Buffer.from(rb.toJson(), "utf-8"),
+          filename: `${baseName}_technical_file.json`,
+          contentType: "application/json; charset=utf-8",
+        };
+      case "csv":
+        return {
+          buffer: Buffer.from(rb.toEvidenceCsv(), "utf-8"),
+          filename: `${baseName}_evidence.csv`,
+          contentType: "text/csv; charset=utf-8",
+        };
+      case "risks-csv":
+        return {
+          buffer: Buffer.from(rb.toRisksCsv(), "utf-8"),
+          filename: `${baseName}_risk_register.csv`,
+          contentType: "text/csv; charset=utf-8",
+        };
+      case "gaps-csv":
+        return {
+          buffer: Buffer.from(rb.toGapsCsv(), "utf-8"),
+          filename: `${baseName}_compliance_gaps.csv`,
+          contentType: "text/csv; charset=utf-8",
+        };
+      case "docx":
+        return {
+          buffer: await rb.toDocxBuffer(),
+          filename: `${baseName}_technical_file.docx`,
+          contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        };
+      case "pdf":
+        return {
+          buffer: await rb.toPdfBuffer(),
+          filename: `${baseName}_technical_file.pdf`,
+          contentType: "application/pdf",
+        };
+      case "pdfa":
+        return {
+          buffer: await rb.toPdfABuffer(),
+          filename: `${baseName}_technical_file_pdfa2b.pdf`,
+          contentType: "application/pdf",
+        };
+      case "risk-pdf":
+        return {
+          buffer: await rb.toRiskPdfBuffer(),
+          filename: `${baseName}_risk_assessment.pdf`,
+          contentType: "application/pdf",
+        };
+      case "audit-pdf":
+        return {
+          buffer: await rb.toAuditPdfBuffer(),
+          filename: `${baseName}_audit_trail.pdf`,
+          contentType: "application/pdf",
+        };
+      default:
+        return null;
+    }
+  }
+
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", parseTrustProxySetting());
 
   // Parse JSON for all routes except raw streaming trace uploads (/ingest-stream)
-  const jsonParser = express.json({ limit: "12mb" });
+  // Capture exact raw body bytes for HMAC-SHA256 webhook verification.
+  const jsonParser = express.json({
+    limit: "12mb",
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf-8");
+    },
+  });
   app.use((req, res, next) => {
     if (req.path.endsWith("/ingest-stream")) {
       next();
@@ -128,7 +225,10 @@ export async function createApp(options: CreateAppOptions = {}) {
     jsonParser(req, res, next);
   });
 
-  const apiLimiter = createRateLimiter(
+  const { store: rateLimitStore, configuredMode: rateLimitConfiguredMode, warning: rateLimitWarning } =
+    createDefaultRateLimitStore();
+  const apiLimiter = createDistributedRateLimiter(
+    rateLimitStore,
     options.rateLimitMax ?? 120,
     options.rateLimitWindowMs ?? 60_000
   );
@@ -148,6 +248,25 @@ export async function createApp(options: CreateAppOptions = {}) {
         key_source: keyInfo.key_source,
         fingerprint_sha256: keyInfo.fingerprint_sha256,
       },
+    });
+  });
+
+  apiRouter.get("/enterprise/status", (_req, res) => {
+    res.json({
+      version: APP_VERSION,
+      signing_provider: getActiveSigningProviderStatus(),
+      rate_limiter: {
+        mode: rateLimitStore.mode,
+        configured_mode: rateLimitConfiguredMode,
+        ...(rateLimitWarning ? { warning: rateLimitWarning } : {}),
+      },
+      webhooks: {
+        secret_configured: Boolean(process.env.TECHFILE_WEBHOOK_SECRET?.trim()),
+        endpoints: ["/api/v1/ingest-otel", "/api/v1/ingest-siem"],
+        auth_methods: ["Authorization: Bearer", "X-Techfile-Signature (HMAC-SHA256)"],
+      },
+      job_queue: exportJobQueue.getStats(),
+      archival_exports: ["pdfa (PDF/A-2b XMP metadata profile)"],
     });
   });
 
@@ -330,7 +449,7 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
   });
 
-  apiRouter.post("/sign", (req, res) => {
+  apiRouter.post("/sign", async (req, res) => {
     try {
       const b = (req.body ?? {}) as Record<string, unknown>;
       let packet: EvidencePacket | undefined;
@@ -353,9 +472,12 @@ export async function createApp(options: CreateAppOptions = {}) {
         return;
       }
 
-      res.json(signEvidenceManifest(packet));
-    } catch {
-      res.status(500).json({ error: "Failed to sign evidence packet manifest." });
+      const envelope = await signEvidenceManifestWithProvider(packet);
+      res.json(envelope);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to sign evidence packet manifest.";
+      const status = /External KMS/i.test(msg) ? 502 : 500;
+      res.status(status).json({ error: msg });
     }
   });
 
@@ -492,6 +614,17 @@ export async function createApp(options: CreateAppOptions = {}) {
         return;
       }
 
+      if (format === "pdfa") {
+        const buf = await rb.toPdfABuffer();
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+          "Content-Disposition",
+          `attachment; filename="${baseName}_technical_file_pdfa2b.pdf"`
+        );
+        res.send(buf);
+        return;
+      }
+
       if (format === "risk-pdf") {
         const buf = await rb.toRiskPdfBuffer();
         res.setHeader("Content-Type", "application/pdf");
@@ -520,6 +653,196 @@ export async function createApp(options: CreateAppOptions = {}) {
     } catch {
       res.status(500).json({ error: "Failed to generate requested export report." });
     }
+  });
+
+  apiRouter.post("/ingest-otel", (req, res) => {
+    const rawBody = (req as express.Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body ?? {});
+    const auth = verifyWebhookRequestAuth({
+      rawBody,
+      authorizationHeader: req.header("authorization"),
+      signatureHeader: req.header("x-techfile-signature"),
+    });
+    if (!auth.authorized) {
+      res.status(auth.status).json({ error: auth.error });
+      return;
+    }
+
+    try {
+      const redact = String(req.query.redact ?? "true") !== "false";
+      const { events, report, truncated } = parseOtlpJsonToEvents(req.body, {
+        sourceName: sanitizeString(req.query.sourceName, "otel-otlp", 80),
+        redactIdentifiers: redact,
+      });
+      const bundle = buildBundle(events, report, {
+        systemName: sanitizeString(req.query.systemName, "OTel Connected AI System", 160),
+        systemVersion: sanitizeString(req.query.systemVersion, "1.0.0", 48),
+        provider: sanitizeString(req.query.provider, "Cloud Dynasty Labs", 160),
+        intendedPurpose: sanitizeString(
+          req.query.intendedPurpose,
+          "Live OpenTelemetry OTLP/JSON webhook ingestion for EU AI Act documentation.",
+          1000
+        ),
+        redactIdentifiers: redact,
+      });
+      res.json({
+        ...bundle,
+        connector_meta: { connector: "otel_otlp_json", truncated, auth_method: auth.method },
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Failed to parse OTLP/JSON webhook payload.",
+      });
+    }
+  });
+
+  apiRouter.post("/ingest-siem", (req, res) => {
+    const rawBody = (req as express.Request & { rawBody?: string }).rawBody ?? JSON.stringify(req.body ?? {});
+    const auth = verifyWebhookRequestAuth({
+      rawBody,
+      authorizationHeader: req.header("authorization"),
+      signatureHeader: req.header("x-techfile-signature"),
+    });
+    if (!auth.authorized) {
+      res.status(auth.status).json({ error: auth.error });
+      return;
+    }
+
+    try {
+      const payload = req.body;
+      const recordsText =
+        Array.isArray(payload) || (payload && typeof payload === "object")
+          ? JSON.stringify(
+              Array.isArray(payload)
+                ? payload
+                : Array.isArray((payload as Record<string, unknown>).events)
+                ? (payload as Record<string, unknown>).events
+                : [payload]
+            )
+          : "";
+      if (!recordsText) {
+        res.status(400).json({ error: "SIEM payload must be a JSON object or events array." });
+        return;
+      }
+      const redact = String(req.query.redact ?? "true") !== "false";
+      const parser = new TraceParser();
+      const { events, report } = parser.ingestText(
+        recordsText,
+        sanitizeString(req.query.sourceName, "siem-webhook.json", 80),
+        { redactIdentifiers: redact, formatHint: "json" }
+      );
+      const bundle = buildBundle(events, report, {
+        systemName: sanitizeString(req.query.systemName, "SIEM Connected AI System", 160),
+        systemVersion: sanitizeString(req.query.systemVersion, "1.0.0", 48),
+        provider: sanitizeString(req.query.provider, "Cloud Dynasty Labs", 160),
+        intendedPurpose: sanitizeString(
+          req.query.intendedPurpose,
+          "Live SIEM webhook ingestion for EU AI Act documentation.",
+          1000
+        ),
+        redactIdentifiers: redact,
+      });
+      res.json({
+        ...bundle,
+        connector_meta: { connector: "siem_json_webhook", auth_method: auth.method },
+      });
+    } catch {
+      res.status(400).json({ error: "Failed to ingest SIEM webhook payload." });
+    }
+  });
+
+  apiRouter.post("/jobs/export/:format", (req, res) => {
+    const format = String(req.params.format || "").toLowerCase();
+    const supported = new Set([
+      "md",
+      "json",
+      "csv",
+      "risks-csv",
+      "gaps-csv",
+      "docx",
+      "pdf",
+      "pdfa",
+      "risk-pdf",
+      "audit-pdf",
+    ]);
+    if (!supported.has(format)) {
+      res.status(400).json({ error: `Unsupported export format: ${sanitizeDownloadFilename(format)}` });
+      return;
+    }
+
+    let tf: TechnicalFile | undefined;
+    if (req.body?.technicalFile) {
+      if (!validateTechnicalFilePayload(req.body.technicalFile)) {
+        res.status(400).json({ error: "Invalid technicalFile payload structure." });
+        return;
+      }
+      tf = req.body.technicalFile as unknown as TechnicalFile;
+    } else if (typeof req.body?.fileId === "string") {
+      tf = generatedFiles.get(req.body.fileId);
+    }
+    if (!tf) {
+      res.status(400).json({ error: "Missing technicalFile payload or fileId." });
+      return;
+    }
+    const risksValidation = validateRisksPayload(req.body?.risks);
+    if (!risksValidation.ok) {
+      res.status(400).json({ error: risksValidation.error });
+      return;
+    }
+    const notesValidation = validateOversightNotesPayload(req.body?.oversightNotes);
+    if (!notesValidation.ok) {
+      res.status(400).json({ error: notesValidation.error });
+      return;
+    }
+
+    const fileRef = tf;
+    const job = exportJobQueue.enqueue(format, async () => {
+      const artifact = await renderExportArtifact(
+        format,
+        fileRef,
+        risksValidation.risks,
+        notesValidation.notes
+      );
+      if (!artifact) {
+        throw new Error(`Unsupported export format: ${format}`);
+      }
+      return artifact;
+    });
+
+    res.status(202).json({
+      ...job,
+      status_url: `/api/v1/jobs/${job.job_id}`,
+      download_url: `/api/v1/jobs/${job.job_id}/download`,
+    });
+  });
+
+  apiRouter.get("/jobs/:jobId", (req, res) => {
+    const info = exportJobQueue.getInfo(sanitizeDownloadFilename(req.params.jobId, ""));
+    if (!info) {
+      res.status(404).json({ error: "Export job not found or expired." });
+      return;
+    }
+    res.json(info);
+  });
+
+  apiRouter.get("/jobs/:jobId/download", (req, res) => {
+    const artifact = exportJobQueue.getArtifact(sanitizeDownloadFilename(req.params.jobId, ""));
+    if (!artifact) {
+      res.status(404).json({ error: "Export job not found or expired." });
+      return;
+    }
+    if (artifact.status === "failed") {
+      res.status(500).json({ error: artifact.error ?? "Background export job failed." });
+      return;
+    }
+    if (artifact.status !== "completed" || !artifact.buffer) {
+      res.status(409).json({ error: `Export job is still ${artifact.status}.` });
+      return;
+    }
+    res.setHeader("Content-Type", artifact.contentType ?? "application/octet-stream");
+    const safeDownloadName =
+      (artifact.filename ?? "export.bin").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 96) || "export.bin";
+    res.setHeader("Content-Disposition", `attachment; filename="${safeDownloadName}"`);
+    res.send(artifact.buffer);
   });
 
   apiRouter.post("/rule-packs/validate", (req, res) => {

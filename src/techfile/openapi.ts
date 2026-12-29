@@ -25,6 +25,7 @@ export function buildOpenApiSpec() {
       { name: "Cryptography", description: "SHA-256 hash-chain verification and Ed25519 signing" },
       { name: "Exports", description: "Audit report generation in PDF, DOCX, MD, JSON, and CSV" },
       { name: "Governance", description: "Custom regulatory rule packs, version diffing, and drift comparison" },
+      { name: "Enterprise", description: "KMS status, OTel/SIEM webhooks, and async export job queue" },
     ],
     components: {
       schemas: {
@@ -269,7 +270,7 @@ export function buildOpenApiSpec() {
               required: true,
               schema: {
                 type: "string",
-                enum: ["pdf", "risk-pdf", "audit-pdf", "docx", "md", "json", "csv", "risks-csv", "gaps-csv"],
+                enum: ["pdf", "pdfa", "risk-pdf", "audit-pdf", "docx", "md", "json", "csv", "risks-csv", "gaps-csv"],
               },
             },
           ],
@@ -310,6 +311,66 @@ export function buildOpenApiSpec() {
             "200": { description: "Cross-batch drift comparison report" },
             "400": { description: "Invalid baseline or candidate payload" },
             "429": { $ref: "#/components/responses/RateLimited" },
+          },
+        },
+      },
+      "/enterprise/status": {
+        get: {
+          tags: ["Enterprise"],
+          summary: "Inspect active signing provider, rate-limiter mode, webhook readiness, and job queue stats (zero secrets)",
+          responses: { "200": { description: "Enterprise infrastructure adapter status" } },
+        },
+      },
+      "/ingest-otel": {
+        post: {
+          tags: ["Enterprise"],
+          summary: "Authenticated OpenTelemetry OTLP/JSON log & span webhook ingestion (requires TECHFILE_WEBHOOK_SECRET)",
+          responses: {
+            "200": { description: "Normalized trace bundle" },
+            "401": { description: "Invalid Bearer token or HMAC-SHA256 signature" },
+            "503": { description: "TECHFILE_WEBHOOK_SECRET not configured" },
+          },
+        },
+      },
+      "/ingest-siem": {
+        post: {
+          tags: ["Enterprise"],
+          summary: "Authenticated SIEM JSON webhook ingestion (requires TECHFILE_WEBHOOK_SECRET)",
+          responses: {
+            "200": { description: "Normalized trace bundle" },
+            "401": { description: "Invalid Bearer token or HMAC-SHA256 signature" },
+            "503": { description: "TECHFILE_WEBHOOK_SECRET not configured" },
+          },
+        },
+      },
+      "/jobs/export/{format}": {
+        post: {
+          tags: ["Enterprise"],
+          summary: "Enqueue a non-blocking background report export job (returns 202 Accepted)",
+          responses: {
+            "202": { description: "Job accepted with status_url and download_url" },
+            "400": { description: "Invalid format or payload" },
+          },
+        },
+      },
+      "/jobs/{jobId}": {
+        get: {
+          tags: ["Enterprise"],
+          summary: "Check status of an async background export job",
+          responses: {
+            "200": { description: "Job status metadata" },
+            "404": { description: "Job not found or expired" },
+          },
+        },
+      },
+      "/jobs/{jobId}/download": {
+        get: {
+          tags: ["Enterprise"],
+          summary: "Download completed artifact from an async background export job",
+          responses: {
+            "200": { description: "Generated report binary/text attachment" },
+            "409": { description: "Job not completed yet" },
+            "404": { description: "Job not found or expired" },
           },
         },
       },

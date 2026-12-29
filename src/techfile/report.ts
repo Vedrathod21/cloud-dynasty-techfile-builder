@@ -10,6 +10,7 @@ import { escapeCsvCell, type ReportExportOptions } from "./reports/helpers";
 import { buildJson } from "./reports/json";
 import { buildMarkdown } from "./reports/markdown";
 import { buildPdfBuffer } from "./reports/pdf";
+import { buildPdfABuffer } from "./reports/pdfa";
 import { buildAuditTrailPdfBuffer, buildRiskAssessmentPdfBuffer } from "./reports/presets";
 
 export {
@@ -67,6 +68,10 @@ export class ReportBuilder {
 
   async toPdfBuffer(): Promise<Buffer> {
     return buildPdfBuffer(this.tf, this.risks, this.oversightNotes);
+  }
+
+  async toPdfABuffer(): Promise<Buffer> {
+    return buildPdfABuffer(this.tf, this.risks, this.oversightNotes);
   }
 
   async toRiskPdfBuffer(): Promise<Buffer> {

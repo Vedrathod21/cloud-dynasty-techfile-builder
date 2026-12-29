@@ -709,6 +709,14 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => void handleExport("pdfa")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
+                  Archival PDF/A-2b (.pdf)
+                </button>
+                <button
+                  type="button"
                   onClick={() => void handleExport("risk-pdf")}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
                 >

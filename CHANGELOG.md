@@ -4,6 +4,15 @@ All notable changes to **Cloud Dynasty TECHFILE BUILDER** are documented in this
 
 ## [2.1.0] — 2026-12-28
 
+### Phase H — Enterprise Ecosystem Adapters & Archival Exports
+- **Pluggable KMS / HSM Webhook Signing Provider (`src/techfile/kms.ts`):** Added `signEvidenceManifestWithProvider()` and `getActiveSigningProviderStatus()` with strict HTTPS & non-private-host URL validation and digest-only HMAC-authenticated requests when `TECHFILE_KMS_SIGN_URL` is configured (fails closed on unreachable endpoint; falls back to env-configured or labeled ephemeral Ed25519 key when unset).
+- **Distributed Rate Limiter (`src/techfile/rateLimiter.ts`):** Replaced single-process-only limiter with `RateLimitStore` supporting both default `MemoryRateLimitStore` and Upstash/Redis REST-compatible `RedisRestRateLimitStore` (`REDIS_REST_URL`, `REDIS_REST_TOKEN`) with graceful fallback and `X-RateLimit-*` response headers.
+- **OpenTelemetry (OTLP/JSON) & SIEM Webhook Connectors (`src/techfile/connectors.ts`):** Added `POST /api/v1/ingest-otel` and `POST /api/v1/ingest-siem` with strict fail-closed auth (`503` when `TECHFILE_WEBHOOK_SECRET` is unset, `401` on invalid Bearer token or raw-body HMAC-SHA256 `X-Techfile-Signature` compared via `crypto.timingSafeEqual`).
+- **Async Background Report Job Queue (`src/techfile/jobQueue.ts`):** Added bounded FIFO queue (concurrency `2`, max `100` jobs, `15 min` TTL) exposed at `POST /api/v1/jobs/export/:format` (`202 Accepted`), `GET /api/v1/jobs/:jobId`, and `GET /api/v1/jobs/:jobId/download`.
+- **Archival PDF/A-2b Profile (`src/techfile/reports/pdfa.ts`):** Added `pdfa` export format embedding an XMP `pdfaid:part=2` / `pdfaid:conformance=B` metadata stream across Web UI, `/api/v1/export/pdfa`, async jobs, OpenAPI 3.1, and CLI (`--format pdfa`). Clearly notes that formal ISO 19005-2 certification requires external veraPDF validation with ICC profiles.
+- **Enterprise Status Endpoint:** Added `GET /api/v1/enterprise/status` exposing active adapter modes and queue counts with zero secrets.
+- **Tests:** Added `tests/phaseh.test.ts` covering URL guards, KMS webhook signing, Redis REST rate limiting, OTLP/JSON parsing & webhook auth, PDF/A-2b XMP export, and async export jobs.
+
 ### Phase F3 — Modularization & Governance Extensibility
 - **Modular Report Engine & Standalone PDF Presets:** Split `src/techfile/report.ts` into cohesive format modules under `src/techfile/reports/` (`helpers.ts`, `csv.ts`, `json.ts`, `markdown.ts`, `docx.ts`, `pdf.ts`, `presets.ts`) while keeping `ReportBuilder` backward-compatible. Added standalone **`risk-pdf`** (Article 9 Risk Assessment PDF with 5×5 matrix) and **`audit-pdf`** (Article 12/14 Audit Trail PDF with SHA-256 hash chain & oversight log) exports across Web UI, `/api/v1/export/:format`, OpenAPI 3.1, and CLI.
 - **Custom Regulatory Rule Packs & Version Diffing:** Added pure-TS `src/techfile/rulePacks.ts` (strict schema validation, ReDoS-safe keyword/category matching, and rule-version diffing), `POST /api/v1/rule-packs/validate`, `POST /api/v1/rule-packs/diff`, CLI `diff-rules`, and `CustomRulePackPanel` in `PipelineView`.

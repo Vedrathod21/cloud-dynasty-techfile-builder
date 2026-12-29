@@ -14,7 +14,7 @@ Engineering teams already emit logs, telemetry, and runtime traces. Compliance a
 2. **Map** runtime events to EU AI Act Articles 9–15, Annex IV sections (S1–S9), and cross-framework traceability modules (**ISO/IEC 42001**, **ISO/IEC 23894**, **NIST AI RMF**, **GDPR**) — explicitly distinguishing `detected`, `inferred`, `manual`, `missing`, and `requires_verification` states.
 3. **Verify Integrity & Sign** using deep canonical JSON serialization, full 64-character SHA-256 digests, a tamper-evident hash chain, a technical-file manifest root hash, and optional **detached Ed25519 signatures** (env-configured PEM key or clearly labeled ephemeral session key).
 4. **Manage Systems, Risks & Oversight** with an **offline local multi-system workspace** (`localStorage`), formal oversight **approve / reject / escalate** workflows with operator attribution and audit history, an evidence-seeded 5×5 risk register (residual risk remains `unset` until entered by a human reviewer), model version comparison, hourly UTC timelines, and configurable alert thresholds.
-5. **Export Reports & Run Headlessly (9 Formats)** with Cloud Dynasty branding via web UI, REST API (`/api/v1/*` + OpenAPI 3.1), or the **Node.js CLI**: **PDF** (cover page, dynamic TOC, `Page X of Y`), **Risk Assessment PDF**, **Audit Trail PDF**, **DOCX** (editable with headers/footers), **Markdown**, **JSON**, and formula-safe **CSV** exports (`evidence`, `risks`, and `compliance gaps`).
+5. **Export Reports & Run Headlessly (10 Formats)** with Cloud Dynasty branding via web UI, REST API (`/api/v1/*` + OpenAPI 3.1), async job queue, or the **Node.js CLI**: **PDF** (cover page, dynamic TOC, `Page X of Y`), **Archival PDF/A-2b profile**, **Risk Assessment PDF**, **Audit Trail PDF**, **DOCX** (editable with headers/footers), **Markdown**, **JSON**, and formula-safe **CSV** exports (`evidence`, `risks`, and `compliance gaps`).
 
 > **Disclaimer:** This software generates an audit-oriented documentation starting point from runtime traces. It does **not** constitute legal advice, a formal conformity assessment, or a signed EU Declaration of Conformity. SHA-256 digests verify content *integrity*, not legal *authenticity* without an external digital signature / PKI certificate.
 
@@ -80,13 +80,17 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 │   ├── risk.ts                       # Evidence-seeded 5×5 risk register
 │   ├── analytics.ts                  # Telemetry stats, p95, model comparison & alerts
 │   ├── report.ts                     # Facade delegating to src/techfile/reports/*
-│   ├── reports/                      # Modular PDF, risk-pdf, audit-pdf, DOCX, MD, JSON, CSV
+│   ├── reports/                      # Modular PDF, PDF/A-2b, risk-pdf, audit-pdf, DOCX, MD, JSON, CSV
+│   ├── kms.ts                        # Pluggable KMS/HSM webhook signing provider & URL guards
+│   ├── rateLimiter.ts                # Memory & Redis REST distributed rate limiter
+│   ├── connectors.ts                 # OTLP/JSON & SIEM webhook parsers + HMAC/Bearer auth
+│   ├── jobQueue.ts                   # Bounded async export job queue
 │   ├── rulePacks.ts                  # Custom regulatory rule pack validation, eval & diff
 │   ├── drift.ts                      # Cross-batch historical drift comparison engine
 │   ├── validation.ts                 # Payload caps, sanitization & rate limiter
 │   └── frameworks/                   # ISO 42001, ISO 23894, NIST AI RMF, GDPR
 ├── client/src/
-│   ├── App.tsx                       # 3-zone topbar shell, 9-format export, theme toggle
+│   ├── App.tsx                       # 3-zone topbar shell, 10-format export, theme toggle
 │   ├── hooks/                        # useExportActions & useLocalWorkspaces hooks
 │   ├── workspaceStore.ts             # Offline local multi-system workspace store
 │   ├── index.css                     # Semantic Light/Dark Cloud Dynasty design tokens
@@ -106,7 +110,8 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 │   ├── api.test.ts                   # Express HTTP integration & security tests
 │   ├── phasef.test.ts                # Ed25519, streaming, CLI & /api/v1 tests
 │   ├── phasef2.test.ts               # Strict integrity, caps, backup & 50k stream benchmark
-│   └── phasef3.test.ts               # PDF presets, rule packs, drift & CLI tests
+│   ├── phasef3.test.ts               # PDF presets, rule packs, drift & CLI tests
+│   └── phaseh.test.ts                # KMS, Redis limiter, OTel/SIEM, PDF/A & job queue tests
 ├── .env.example
 ├── FUTUREROADMAP.md
 └── CHANGELOG.md
@@ -130,10 +135,16 @@ Optional environment variables are documented in `.env.example` (`PORT`, `NODE_E
 | `GET` | `/api/v1/signing/public-key` | Export active Ed25519 public key PEM and SHA-256 fingerprint |
 | `POST` | `/api/v1/sign` | Create a detached Ed25519 signature envelope for an evidence manifest |
 | `POST` | `/api/v1/verify-signature` | Verify a detached Ed25519 signature envelope against an evidence packet |
-| `POST` | `/api/v1/export/:format` | Export `pdf`, `risk-pdf`, `audit-pdf`, `docx`, `md`, `json`, `csv`, `risks-csv`, or `gaps-csv` |
+| `POST` | `/api/v1/export/:format` | Export `pdf`, `pdfa`, `risk-pdf`, `audit-pdf`, `docx`, `md`, `json`, `csv`, `risks-csv`, or `gaps-csv` |
 | `POST` | `/api/v1/rule-packs/validate` | Validate a custom regulatory rule pack JSON schema |
 | `POST` | `/api/v1/rule-packs/diff` | Diff two custom regulatory rule pack versions |
 | `POST` | `/api/v1/drift/compare` | Compare two technical file snapshots for historical drift |
+| `GET` | `/api/v1/enterprise/status` | Inspect active KMS provider, rate-limiter mode, webhook readiness, and job queue stats |
+| `POST` | `/api/v1/ingest-otel` | Authenticated OTLP/JSON webhook ingestion (requires `TECHFILE_WEBHOOK_SECRET`) |
+| `POST` | `/api/v1/ingest-siem` | Authenticated SIEM JSON webhook ingestion (requires `TECHFILE_WEBHOOK_SECRET`) |
+| `POST` | `/api/v1/jobs/export/:format` | Enqueue non-blocking background report export (`202 Accepted`) |
+| `GET` | `/api/v1/jobs/:jobId` | Poll async background export job status |
+| `GET` | `/api/v1/jobs/:jobId/download` | Download completed background export artifact |
 
 ---
 
