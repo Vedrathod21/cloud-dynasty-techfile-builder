@@ -1,10 +1,9 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import express from "express";
 import { getActivePublicKeyInfo } from "../techfile/signing";
 import { getActiveSigningProviderStatus } from "../techfile/kms";
 import { buildApiDocsHtml, buildOpenApiSpec } from "../techfile/openapi";
 import { evaluateAllFrameworks } from "../techfile/frameworks/index";
+import { SAMPLE_TRACES_JSONL } from "../techfile/sampleData";
 import type { RouteContext } from "./context";
 
 export function registerSystemRoutes(router: express.Router, ctx: RouteContext): void {
@@ -52,23 +51,17 @@ export function registerSystemRoutes(router: express.Router, ctx: RouteContext):
     res.send(buildApiDocsHtml());
   });
 
-  router.get("/sample", async (_req, res) => {
-    try {
-      const samplePath = path.resolve(process.cwd(), "samples/sample_traces.jsonl");
-      const content = await fs.readFile(samplePath, "utf-8");
-      res.json({
-        tracesText: content,
-        defaults: {
-          systemName: "Demo High-Risk AI System",
-          systemVersion: "1.0.0",
-          provider: "Cloud Dynasty Labs",
-          intendedPurpose:
-            "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support.",
-        },
-      });
-    } catch {
-      res.status(500).json({ error: "Failed to load sample traces." });
-    }
+  router.get("/sample", (_req, res) => {
+    res.json({
+      tracesText: SAMPLE_TRACES_JSONL,
+      defaults: {
+        systemName: "Demo High-Risk AI System",
+        systemVersion: "1.0.0",
+        provider: "Cloud Dynasty Labs",
+        intendedPurpose:
+          "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support.",
+      },
+    });
   });
 
   router.get("/frameworks", (_req, res) => {

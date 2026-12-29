@@ -7,7 +7,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{samples/sample_traces.jsonl,assets/fonts/**}",
+      "includeFiles": "assets/fonts/**",
       "maxDuration": 30
     }
   },
