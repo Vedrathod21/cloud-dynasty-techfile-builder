@@ -1,1 +1,95 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --cd-canvas: #F7F6F2;
+  --cd-surface: #FFFFFF;
+  --cd-elevated: #EFECE5;
+  --cd-ivory: #0D1420;
+  --cd-silver: #243041;
+  --cd-platinum: #526071;
+  --cd-gold: #7E5C22;
+  --cd-gold-btn: #C8A96B;
+  --cd-blue: #244A75;
+  --cd-border: #D8D4CA;
+  --cd-scrollbar-thumb: #C3BEB1;
+  --cd-scrollbar-hover: #9F998A;
+}
+
+.dark {
+  color-scheme: dark;
+  --cd-canvas: #030509;
+  --cd-surface: #080F1D;
+  --cd-elevated: #101827;
+  --cd-ivory: #F4F3EF;
+  --cd-silver: #D9E0E8;
+  --cd-platinum: #AAB7C8;
+  --cd-gold: #C8A96B;
+  --cd-gold-btn: #C8A96B;
+  --cd-blue: #315D91;
+  --cd-border: #252F3D;
+  --cd-scrollbar-thumb: #252F3D;
+  --cd-scrollbar-hover: #3B495E;
+}
+
+@theme {
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-cd-canvas: var(--cd-canvas);
+  --color-cd-surface: var(--cd-surface);
+  --color-cd-elevated: var(--cd-elevated);
+  --color-cd-ivory: var(--cd-ivory);
+  --color-cd-silver: var(--cd-silver);
+  --color-cd-platinum: var(--cd-platinum);
+  --color-cd-gold: var(--cd-gold);
+  --color-cd-gold-btn: var(--cd-gold-btn);
+  --color-cd-blue: var(--cd-blue);
+  --color-cd-border: var(--cd-border);
+}
+
+@layer base {
+  html {
+    background-color: var(--cd-canvas);
+    color: var(--cd-ivory);
+    font-family: "Public Sans", system-ui, sans-serif;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: "Manrope", system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle institutional scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--cd-canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--cd-scrollbar-thumb);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cd-scrollbar-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

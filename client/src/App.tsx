@@ -1,33 +1,98 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  CheckCircle2,
+  ChevronDown,
   Download,
   FileCode2,
   FileSpreadsheet,
   FileText,
-  Layers,
-  Play,
-  ShieldCheck,
-  Sparkles,
-  Upload,
+  Moon,
+  Sun,
 } from "lucide-react";
 import type {
   AIActMapping,
+  AnalyticsSummary,
+  ArticleCoverageRow,
+  FrameworkSummary,
+  IngestionReport,
+  OversightActionStatus,
+  OversightDecisionRecord,
+  PolicyRuleDescriptor,
+  RiskItem,
+  RiskSeverityLevel,
   TechnicalFile,
+  TechnicalFileSection,
   TraceEvent,
 } from "../../src/techfile/models";
+import type { DetachedSignatureEnvelope } from "../../src/techfile/signing";
+import { EXTRA_PRESETS, type TracePreset } from "./presets";
+import { buildLiveMarkdownPreview } from "./markdownPreview";
+import { useExportActions } from "./hooks/useExportActions";
+import { useLocalWorkspaces } from "./hooks/useLocalWorkspaces";
+import { OverviewView, type SavedSnapshot } from "./components/OverviewView";
+import { PipelineView } from "./components/PipelineView";
+import { EvidenceView } from "./components/EvidenceView";
+import { RiskAnalyticsView } from "./components/RiskAnalyticsView";
+import { TechnicalFileView } from "./components/TechnicalFileView";
+import { EventInspectorModal } from "./components/EventInspectorModal";
 
 interface GenerateResponse {
   technicalFile: TechnicalFile;
   events: TraceEvent[];
   mappings: AIActMapping[];
+  articleCoverage: ArticleCoverageRow[];
+  policyRules: PolicyRuleDescriptor[];
+  ingestionReport: IngestionReport;
+  frameworks: FrameworkSummary[];
+  risks: RiskItem[];
+  analytics: AnalyticsSummary;
   markdown: string;
 }
 
-type ActiveTab = "sections" | "evidence" | "events" | "markdown";
+type WorkspaceView = "overview" | "pipeline" | "evidence" | "risk" | "file";
+
+const SNAPSHOTS_KEY = "techfile_builder_snapshots_v2";
+const THEME_KEY = "techfile_builder_theme_v1";
+
+function loadInitialTheme(): "dark" | "light" {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === "light" || stored === "dark") return stored;
+  } catch {
+    // Ignore storage access errors
+  }
+  return "dark";
+}
+
+function loadSnapshotsFromStorage(): SavedSnapshot[] {
+  try {
+    const raw = localStorage.getItem(SNAPSHOTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function severityFromScore(score: number): RiskSeverityLevel {
+  if (score >= 16) return "critical";
+  if (score >= 10) return "high";
+  if (score >= 5) return "medium";
+  return "low";
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
 
 export default function App() {
+  const [view, setView] = useState<WorkspaceView>("overview");
   const [systemName, setSystemName] = useState("Demo High-Risk AI System");
   const [systemVersion, setSystemVersion] = useState("1.0.0");
   const [provider, setProvider] = useState("Cloud Dynasty Labs");
@@ -35,43 +100,172 @@ export default function App() {
     "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support."
   );
   const [tracesText, setTracesText] = useState("");
-  const [result, setResult] = useState<GenerateResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("sections");
-  const [loading, setLoading] = useState(false);
-  const [exporting, setExporting] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [eventFilter, setEventFilter] = useState("");
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [formatHint, setFormatHint] = useState("");
+  const [redactIdentifiers, setRedactIdentifiers] = useState(true);
+  const [defaultPreset, setDefaultPreset] = useState<TracePreset | null>(null);
+  const [activePresetId, setActivePresetId] = useState("default-sample");
 
-  const runGenerate = async (
-    overrideTraces?: string,
-    overrideMeta?: {
-      systemName: string;
-      systemVersion: string;
-      provider: string;
-      intendedPurpose: string;
+  const [result, setResult] = useState<GenerateResponse | null>(null);
+  const [oversightNotes, setOversightNotes] = useState<Record<string, string>>({});
+  const [oversightDecisions, setOversightDecisions] = useState<
+    Record<string, OversightDecisionRecord>
+  >({});
+  const [signatureEnvelope, setSignatureEnvelope] = useState<DetachedSignatureEnvelope | null>(
+    null
+  );
+  const [thresholds, setThresholds] = useState<{
+    maxErrorRate: number;
+    maxLatencyMs: number;
+    minConfidence: number;
+    maxRiskFlags: number;
+  }>({
+    maxErrorRate: 5,
+    maxLatencyMs: 2000,
+    minConfidence: 0.75,
+    maxRiskFlags: 2,
+  });
+  const [loading, setLoading] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [evidenceFilter, setEvidenceFilter] = useState("");
+  const [focusedSectionId, setFocusedSectionId] = useState<string | undefined>(undefined);
+  const [inspected, setInspected] = useState<{ event: TraceEvent; mapping?: AIActMapping } | null>(
+    null
+  );
+  const [snapshots, setSnapshots] = useState<SavedSnapshot[]>(loadSnapshotsFromStorage);
+  const [theme, setTheme] = useState<"dark" | "light">(loadInitialTheme);
+
+  const { exporting, handleExport } = useExportActions({
+    technicalFile: result?.technicalFile ?? null,
+    risks: result?.risks ?? [],
+    oversightNotes,
+    oversightDecisions,
+    onNotice: setNotice,
+    onError: setError,
+    onCloseMenu: () => setExportMenuOpen(false),
+  });
+
+  const {
+    workspaces,
+    activeWorkspaceId,
+    upsertWorkspace,
+    clearActiveWorkspace,
+    selectActiveWorkspaceId,
+    deleteWorkspace,
+    exportWorkspaces,
+    importWorkspaces,
+  } = useLocalWorkspaces({ onNotice: setNotice, onError: setError });
+
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
     }
-  ) => {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [theme]);
+
+  const presets = useMemo(() => {
+    return defaultPreset ? [defaultPreset, ...EXTRA_PRESETS] : EXTRA_PRESETS;
+  }, [defaultPreset]);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 2600);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const persistSnapshots = (next: SavedSnapshot[]) => {
+    setSnapshots(next);
+    try {
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next.slice(0, 12)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const runGenerate = async (overrides?: {
+    tracesText?: string;
+    systemName?: string;
+    systemVersion?: string;
+    provider?: string;
+    intendedPurpose?: string;
+    redactIdentifiers?: boolean;
+    formatHint?: string;
+    sourceName?: string;
+    thresholds?: {
+      maxErrorRate: number;
+      maxLatencyMs: number;
+      minConfidence: number;
+      maxRiskFlags: number;
+    };
+    switchToOverview?: boolean;
+    preserveWorkspace?: {
+      technicalFile: TechnicalFile | null;
+      risks: RiskItem[];
+      signatureEnvelope: DetachedSignatureEnvelope | null;
+    };
+  }) => {
     setLoading(true);
     setError(null);
     try {
       const payload = {
-        tracesText: overrideTraces ?? tracesText,
-        systemName: overrideMeta?.systemName ?? systemName,
-        systemVersion: overrideMeta?.systemVersion ?? systemVersion,
-        provider: overrideMeta?.provider ?? provider,
-        intendedPurpose: overrideMeta?.intendedPurpose ?? intendedPurpose,
+        tracesText: overrides?.tracesText ?? tracesText,
+        systemName: overrides?.systemName ?? systemName,
+        systemVersion: overrides?.systemVersion ?? systemVersion,
+        provider: overrides?.provider ?? provider,
+        intendedPurpose: overrides?.intendedPurpose ?? intendedPurpose,
+        redactIdentifiers: overrides?.redactIdentifiers ?? redactIdentifiers,
+        formatHint: overrides?.formatHint ?? (formatHint || undefined),
+        sourceName: overrides?.sourceName ?? "web-input",
+        thresholds: overrides?.thresholds ?? thresholds,
       };
-      const res = await fetch("/api/generate", {
+      const res = await fetch("/api/v1/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        throw new Error(`Generation failed (${res.status})`);
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Generation failed (${res.status})`);
       }
       const data: GenerateResponse = await res.json();
-      setResult(data);
+      if (overrides?.preserveWorkspace) {
+        setResult({
+          ...data,
+          technicalFile: overrides.preserveWorkspace.technicalFile ?? data.technicalFile,
+          risks:
+            overrides.preserveWorkspace.risks.length > 0
+              ? overrides.preserveWorkspace.risks
+              : data.risks,
+        });
+        setSignatureEnvelope(overrides.preserveWorkspace.signatureEnvelope);
+      } else {
+        setResult(data);
+        setSignatureEnvelope(null);
+      }
+      if (overrides?.switchToOverview) {
+        setView("overview");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate technical file");
     } finally {
@@ -79,472 +273,708 @@ export default function App() {
     }
   };
 
-  const loadSample = async (autoRun = false) => {
-    setError(null);
-    try {
-      const res = await fetch("/api/sample");
-      if (!res.ok) throw new Error("Could not load sample traces");
-      const data = await res.json();
-      setTracesText(data.tracesText);
-      if (data.defaults) {
-        setSystemName(data.defaults.systemName);
-        setSystemVersion(data.defaults.systemVersion);
-        setProvider(data.defaults.provider);
-        setIntendedPurpose(data.defaults.intendedPurpose);
-      }
-      if (autoRun) {
-        await runGenerate(data.tracesText, data.defaults);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load sample traces");
-    }
-  };
-
   useEffect(() => {
-    void loadSample(true);
+    (async () => {
+      try {
+        const res = await fetch("/api/sample");
+        if (!res.ok) throw new Error("Failed to load sample traces");
+        const data = await res.json();
+        const preset: TracePreset = {
+          id: "default-sample",
+          label: "Default Sample Traces",
+          systemName: data.defaults?.systemName ?? "Demo High-Risk AI System",
+          systemVersion: data.defaults?.systemVersion ?? "1.0.0",
+          provider: data.defaults?.provider ?? "Cloud Dynasty Labs",
+          intendedPurpose:
+            data.defaults?.intendedPurpose ??
+            "Demonstration of automated technical-file generation from runtime traces for EU AI Act compliance support.",
+          tracesText: data.tracesText ?? "",
+        };
+        setDefaultPreset(preset);
+        setSystemName(preset.systemName);
+        setSystemVersion(preset.systemVersion);
+        setProvider(preset.provider);
+        setIntendedPurpose(preset.intendedPurpose);
+        setTracesText(preset.tracesText);
+        await runGenerate({
+          tracesText: preset.tracesText,
+          systemName: preset.systemName,
+          systemVersion: preset.systemVersion,
+          provider: preset.provider,
+          intendedPurpose: preset.intendedPurpose,
+          redactIdentifiers: true,
+          sourceName: "sample_traces.jsonl",
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to initialize workspace");
+      }
+    })();
   }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleSelectPreset = async (presetId: string) => {
+    const found = presets.find((p) => p.id === presetId);
+    if (!found) return;
+    setActivePresetId(found.id);
+    setFormatHint("");
+    setSystemName(found.systemName);
+    setSystemVersion(found.systemVersion);
+    setProvider(found.provider);
+    setIntendedPurpose(found.intendedPurpose);
+    setTracesText(found.tracesText);
+    await runGenerate({
+      tracesText: found.tracesText,
+      systemName: found.systemName,
+      systemVersion: found.systemVersion,
+      provider: found.provider,
+      intendedPurpose: found.intendedPurpose,
+      formatHint: "",
+      sourceName: `${found.id}.jsonl`,
+    });
+    setNotice(`Loaded ${found.label}`);
+  };
+
+  const handleUploadFile = async (file: File) => {
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith(".zip")) {
+      setLoading(true);
+      setError(null);
+      try {
+        const buf = await file.arrayBuffer();
+        const zipBase64 = arrayBufferToBase64(buf);
+        const res = await fetch("/api/v1/ingest-zip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            zipBase64,
+            fileName: file.name,
+            systemName,
+            systemVersion,
+            provider,
+            intendedPurpose,
+            redactIdentifiers,
+          }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error(body?.error || "Failed to ingest ZIP archive.");
+        }
+        const data: GenerateResponse = await res.json();
+        setResult(data);
+        setSignatureEnvelope(null);
+        setNotice(`Ingested archive ${file.name} (${data.events.length} events)`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "ZIP ingestion failed");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    const isStreamCandidate =
+      lowerName.endsWith(".ndjson") ||
+      (file.size > 4 * 1024 * 1024 && (lowerName.endsWith(".jsonl") || lowerName.endsWith(".csv")));
+    if (isStreamCandidate) {
+      setLoading(true);
+      setError(null);
+      try {
+        const streamFormat = lowerName.endsWith(".csv") ? "csv" : "jsonl";
+        const params = new URLSearchParams({
+          format: streamFormat,
+          redact: String(redactIdentifiers),
+          sourceName: file.name,
+          systemName,
+          systemVersion,
+          provider,
+          intendedPurpose,
+        });
+        const res = await fetch(`/api/v1/ingest-stream?${params.toString()}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": streamFormat === "csv" ? "text/csv" : "application/x-ndjson",
+          },
+          body: file,
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error(body?.error || `Stream ingestion failed (${res.status})`);
+        }
+        const data: GenerateResponse & {
+          stream_meta?: { bytes_read: number; truncated: boolean; format: string };
+        } = await res.json();
+        setResult(data);
+        setSignatureEnvelope(null);
+        setActivePresetId("default-sample");
+        setNotice(
+          `Stream-ingested ${file.name} (${data.events.length} events${
+            data.stream_meta?.truncated ? ", truncated at limit" : ""
+          })`
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Streaming ingestion failed");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     const text = await file.text();
     setTracesText(text);
-    await runGenerate(text);
+    setActivePresetId("default-sample");
+    await runGenerate({ tracesText: text, sourceName: file.name, formatHint: "" });
+    setNotice(`Imported ${file.name}`);
   };
 
-  const handleExport = async (format: "md" | "json" | "docx" | "pdf") => {
-    if (!result?.technicalFile) return;
-    setExporting(format);
-    setError(null);
-    try {
-      const res = await fetch(`/api/export/${format}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ technicalFile: result.technicalFile }),
+  const handleUpdateSection = (
+    sectionId: string,
+    updates: Partial<Pick<TechnicalFileSection, "reviewer_notes" | "addressed_gaps">>
+  ) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      const sections = prev.technicalFile.sections.map((s) =>
+        s.section_id === sectionId
+          ? { ...s, ...updates, last_updated: new Date().toISOString() }
+          : s
+      );
+      return {
+        ...prev,
+        technicalFile: {
+          ...prev.technicalFile,
+          sections,
+        },
+      };
+    });
+  };
+
+  const handleUpdateRisk = (riskId: string, updates: Partial<RiskItem>, note: string) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      const risks = prev.risks.map((r) => {
+        if (r.risk_id !== riskId) return r;
+        const nextProb = updates.probability ?? r.probability;
+        const nextImp = updates.impact ?? r.impact;
+        const inherent = nextProb * nextImp;
+        return {
+          ...r,
+          ...updates,
+          inherent_score: inherent,
+          severity: severityFromScore(inherent),
+          history: [
+            ...r.history.slice(-10),
+            { timestamp: new Date().toISOString(), note },
+          ],
+        };
       });
-      if (!res.ok) throw new Error(`Export ${format.toUpperCase()} failed`);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${result.technicalFile.file_id}_technical_file.${format}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
-    } finally {
-      setExporting(null);
-    }
+      return { ...prev, risks };
+    });
   };
 
-  const mappingByEventId = useMemo(() => {
-    const map = new Map<string, AIActMapping>();
-    if (!result) return map;
-    for (const m of result.mappings) {
-      for (const id of m.event_ids) {
-        map.set(id, m);
-      }
-    }
-    return map;
-  }, [result]);
+  const handleAddRisk = (title: string, category: string, probability: number, impact: number) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      const score = probability * impact;
+      const newRisk: RiskItem = {
+        risk_id: `RSK-${String(prev.risks.length + 1).padStart(3, "0")}`,
+        title,
+        category,
+        source_event_ids: [],
+        provenance: "manual",
+        probability,
+        impact,
+        inherent_score: score,
+        severity: severityFromScore(score),
+        mitigation: "",
+        residual_probability: null,
+        residual_impact: null,
+        residual_score: null,
+        owner: "Unassigned",
+        review_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        status: "open",
+        rationale: "Manually added risk entry by compliance/engineering reviewer.",
+        history: [{ timestamp: new Date().toISOString(), note: "Created manually." }],
+      };
+      return { ...prev, risks: [newRisk, ...prev.risks] };
+    });
+    setNotice("Added risk item to register");
+  };
 
-  const filteredEvents = useMemo(() => {
-    if (!result) return [];
-    const q = eventFilter.trim().toLowerCase();
-    if (!q) return result.events;
-    return result.events.filter(
-      (ev) =>
-        ev.event_id.toLowerCase().includes(q) ||
-        ev.category.toLowerCase().includes(q) ||
-        ev.source.toLowerCase().includes(q) ||
-        ev.message.toLowerCase().includes(q)
+  const liveMarkdown = useMemo(
+    () => (result ? buildLiveMarkdownPreview(result.technicalFile) : ""),
+    [result]
+  );
+
+  const handleSaveSnapshot = () => {
+    if (!result) return;
+    const snap: SavedSnapshot = {
+      id: `${result.technicalFile.file_id}-${Date.now()}`,
+      savedAt: new Date().toISOString(),
+      systemName: result.technicalFile.system_name,
+      systemVersion: result.technicalFile.system_version,
+      eventCount: result.events.length,
+      redacted: Boolean(result.technicalFile.evidence_packet?.redacted),
+      technicalFile: result.technicalFile,
+    };
+    persistSnapshots([snap, ...snapshots]);
+    setNotice("Snapshot saved locally");
+  };
+
+  const handleRestoreSnapshot = (snap: SavedSnapshot) => {
+    setResult((prev) =>
+      prev ? { ...prev, technicalFile: snap.technicalFile } : prev
     );
-  }, [result, eventFilter]);
+    setSystemName(snap.technicalFile.system_name);
+    setSystemVersion(snap.technicalFile.system_version);
+    setProvider(snap.technicalFile.provider);
+    setIntendedPurpose(snap.technicalFile.intended_purpose);
+    setSignatureEnvelope(null);
+    setNotice(`Restored ${snap.systemName}`);
+  };
 
-  const stats = (result?.technicalFile.evidence_packet?.summary_stats ?? {}) as Record<string, unknown>;
+  const handleDeleteSnapshot = (id: string) => {
+    persistSnapshots(snapshots.filter((s) => s.id !== id));
+  };
+
+  const handleSaveWorkspace = () => {
+    upsertWorkspace({
+      systemName,
+      systemVersion,
+      provider,
+      intendedPurpose,
+      tracesText,
+      redactIdentifiers,
+      thresholds,
+      technicalFile: result?.technicalFile ?? null,
+      risks: result?.risks ?? [],
+      oversightNotes,
+      oversightDecisions,
+      signatureEnvelope,
+    });
+  };
+
+  const handleNewWorkspace = () => {
+    clearActiveWorkspace();
+    setSystemName("New AI System");
+    setSystemVersion("1.0.0");
+    setProvider("Cloud Dynasty Labs");
+    setIntendedPurpose("Describe the AI system's intended purpose and deployment context.");
+    setTracesText("");
+    setFormatHint("");
+    setOversightNotes({});
+    setOversightDecisions({});
+    setSignatureEnvelope(null);
+    setView("pipeline");
+    setNotice("Started new local AI system workspace");
+  };
+
+  const handleSelectWorkspace = async (id: string) => {
+    const ws = workspaces.find((w) => w.id === id);
+    if (!ws) return;
+    selectActiveWorkspaceId(ws.id);
+    setSystemName(ws.systemName);
+    setSystemVersion(ws.systemVersion);
+    setProvider(ws.provider);
+    setIntendedPurpose(ws.intendedPurpose);
+    setTracesText(ws.tracesText);
+    setRedactIdentifiers(ws.redactIdentifiers);
+    setThresholds(ws.thresholds);
+    setOversightNotes(ws.oversightNotes ?? {});
+    setOversightDecisions(ws.oversightDecisions ?? {});
+    setSignatureEnvelope(ws.signatureEnvelope ?? null);
+
+    if (ws.tracesText.trim()) {
+      await runGenerate({
+        tracesText: ws.tracesText,
+        systemName: ws.systemName,
+        systemVersion: ws.systemVersion,
+        provider: ws.provider,
+        intendedPurpose: ws.intendedPurpose,
+        redactIdentifiers: ws.redactIdentifiers,
+        thresholds: ws.thresholds,
+        sourceName: `${ws.id}.jsonl`,
+        preserveWorkspace: {
+          technicalFile: ws.technicalFile,
+          risks: ws.risks,
+          signatureEnvelope: ws.signatureEnvelope,
+        },
+      });
+    } else if (ws.technicalFile) {
+      setResult((prev) =>
+        prev ? { ...prev, technicalFile: ws.technicalFile!, risks: ws.risks } : prev
+      );
+    }
+    setNotice(`Loaded workspace "${ws.systemName}"`);
+  };
+
+  const handleRecordOversightDecision = (
+    eventId: string,
+    status: OversightActionStatus,
+    operator: string,
+    note: string
+  ) => {
+    const timestamp = new Date().toISOString();
+    const cleanOperator = operator.trim() || "unassigned";
+    const cleanNote = note.trim();
+    setOversightDecisions((prev) => {
+      const existing = prev[eventId];
+      const history = [
+        ...(existing?.history ?? []),
+        { status, operator: cleanOperator, note: cleanNote, timestamp },
+      ].slice(-25);
+      return {
+        ...prev,
+        [eventId]: {
+          event_id: eventId,
+          status,
+          operator: cleanOperator,
+          note: cleanNote,
+          updated_at: timestamp,
+          history,
+        },
+      };
+    });
+    if (cleanNote) {
+      setOversightNotes((prev) => ({ ...prev, [eventId]: cleanNote }));
+    }
+    setNotice(`Recorded ${status} decision for ${eventId}`);
+  };
+
+  const navItems: Array<{ id: WorkspaceView; label: string }> = [
+    { id: "overview", label: "Overview" },
+    { id: "pipeline", label: "Trace Pipeline" },
+    { id: "evidence", label: "Evidence" },
+    { id: "risk", label: "Risk & Analytics" },
+    { id: "file", label: "Annex IV File" },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#030509] text-[#F4F3EF]">
-      {/* Header */}
-      <header className="border-b border-[#252F3D] bg-[#080F1D]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-[#C8A96B]">
-              <ShieldCheck className="h-4 w-4" />
-              CLOUD DYNASTY · BEYOND BOUNDARIES. BEYOND TIME.
-            </div>
-            <h1 className="mt-1 text-xl font-bold tracking-wide text-[#F4F3EF]">
-              TECHFILE BUILDER
-            </h1>
-            <p className="text-xs text-[#AAB7C8]">
-              Runtime Traces → Audit-Ready EU AI Act Technical Files (Articles 9–15 &amp; Annex IV)
-            </p>
-          </div>
+    <div className="flex min-h-screen flex-col bg-cd-canvas text-cd-ivory">
+      {/* Strict 3-zone Top Bar Contract */}
+      <header className="sticky top-0 z-30 border-b border-cd-border bg-cd-canvas/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-6 py-4">
+          <button
+            type="button"
+            onClick={() => setView("overview")}
+            className="font-display text-base font-bold tracking-tight text-cd-ivory whitespace-nowrap shrink-0 transition-colors hover:text-cd-gold"
+          >
+            Techfile Builder
+          </button>
 
-          {result && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => handleExport("md")}
-                disabled={Boolean(exporting)}
-                className="inline-flex items-center gap-1.5 rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-xs font-medium text-[#D9E0E8] transition hover:border-[#C8A96B] hover:text-[#C8A96B] disabled:opacity-50"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                {exporting === "md" ? "Exporting..." : "Markdown"}
-              </button>
-              <button
-                onClick={() => handleExport("json")}
-                disabled={Boolean(exporting)}
-                className="inline-flex items-center gap-1.5 rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-xs font-medium text-[#D9E0E8] transition hover:border-[#C8A96B] hover:text-[#C8A96B] disabled:opacity-50"
-              >
-                <FileCode2 className="h-3.5 w-3.5" />
-                {exporting === "json" ? "Exporting..." : "JSON"}
-              </button>
-              <button
-                onClick={() => handleExport("docx")}
-                disabled={Boolean(exporting)}
-                className="inline-flex items-center gap-1.5 rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-xs font-medium text-[#D9E0E8] transition hover:border-[#C8A96B] hover:text-[#C8A96B] disabled:opacity-50"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                {exporting === "docx" ? "Exporting..." : "DOCX"}
-              </button>
-              <button
-                onClick={() => handleExport("pdf")}
-                disabled={Boolean(exporting)}
-                className="inline-flex items-center gap-1.5 rounded bg-[#C8A96B] px-3 py-1.5 text-xs font-semibold text-[#030509] transition hover:bg-[#d8bb80] disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {exporting === "pdf" ? "Exporting..." : "Export PDF"}
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
-        {/* Left Sidebar: System Metadata & Trace Input */}
-        <section className="space-y-4 lg:col-span-4">
-          <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-4">
-            <h2 className="mb-3 text-xs font-semibold tracking-wider text-[#C8A96B] uppercase">
-              System Declaration
-            </h2>
-            <div className="space-y-3">
-              <div>
-                <label className="mb-1 block text-xs text-[#AAB7C8]">System Name</label>
-                <input
-                  type="text"
-                  value={systemName}
-                  onChange={(e) => setSystemName(e.target.value)}
-                  className="w-full rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-sm text-[#F4F3EF] focus:border-[#C8A96B] focus:outline-none"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs text-[#AAB7C8]">Version</label>
-                  <input
-                    type="text"
-                    value={systemVersion}
-                    onChange={(e) => setSystemVersion(e.target.value)}
-                    className="w-full rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-sm text-[#F4F3EF] focus:border-[#C8A96B] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-[#AAB7C8]">Provider</label>
-                  <input
-                    type="text"
-                    value={provider}
-                    onChange={(e) => setProvider(e.target.value)}
-                    className="w-full rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-sm text-[#F4F3EF] focus:border-[#C8A96B] focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-[#AAB7C8]">Intended Purpose</label>
-                <textarea
-                  rows={2}
-                  value={intendedPurpose}
-                  onChange={(e) => setIntendedPurpose(e.target.value)}
-                  className="w-full rounded border border-[#252F3D] bg-[#101827] px-3 py-1.5 text-sm text-[#F4F3EF] focus:border-[#C8A96B] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-xs font-semibold tracking-wider text-[#C8A96B] uppercase">
-                Runtime Traces (JSON / JSONL / Log)
-              </h2>
-              <div className="flex items-center gap-2">
+          <nav
+            aria-label="Primary workspace navigation"
+            className="flex items-center gap-6 overflow-x-auto"
+          >
+            {navItems.map((item) => {
+              const active = view === item.id;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={() => void loadSample(false)}
-                  className="inline-flex items-center gap-1 rounded border border-[#252F3D] bg-[#101827] px-2 py-1 text-[11px] text-[#D9E0E8] hover:border-[#C8A96B]"
+                  onClick={() => {
+                    if (item.id === "evidence") setEvidenceFilter("");
+                    if (item.id === "file") setFocusedSectionId(undefined);
+                    setView(item.id);
+                  }}
+                  className={`border-b-2 py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    active
+                      ? "border-cd-gold text-cd-ivory"
+                      : "border-transparent text-cd-platinum hover:text-cd-ivory"
+                  }`}
                 >
-                  <Sparkles className="h-3 w-3 text-[#C8A96B]" />
-                  Sample
+                  {item.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded border border-[#252F3D] bg-[#101827] px-2 py-1 text-[11px] text-[#D9E0E8] hover:border-[#C8A96B]"
-                >
-                  <Upload className="h-3 w-3 text-[#C8A96B]" />
-                  Upload
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".jsonl,.json,.log,.txt"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </div>
-            </div>
+              );
+            })}
+          </nav>
 
-            <textarea
-              rows={13}
-              value={tracesText}
-              onChange={(e) => setTracesText(e.target.value)}
-              placeholder='Paste JSON Lines, a JSON array, or free-form log lines...'
-              className="w-full rounded border border-[#252F3D] bg-[#030509] p-3 font-mono text-xs text-[#D9E0E8] focus:border-[#C8A96B] focus:outline-none"
-            />
-
+          <div className="relative shrink-0" ref={exportMenuRef}>
             <button
               type="button"
-              onClick={() => void runGenerate()}
-              disabled={loading}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded bg-[#C8A96B] px-4 py-2 text-sm font-semibold text-[#030509] transition hover:bg-[#d8bb80] disabled:opacity-50"
+              disabled={!result || Boolean(exporting)}
+              onClick={() => setExportMenuOpen((o) => !o)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-cd-gold-btn px-4 py-2 text-xs font-semibold text-[#030509] whitespace-nowrap shrink-0 transition-colors hover:bg-[#d8bb80] disabled:opacity-50"
             >
-              <Play className="h-4 w-4" />
-              {loading ? "Generating Technical File..." : "Build Technical File"}
+              <Download className="h-3.5 w-3.5" />
+              {exporting ? `Exporting ${exporting.toUpperCase()}...` : "Export Packet"}
+              <ChevronDown className="h-3.5 w-3.5" />
             </button>
 
-            {error && (
-              <div className="mt-3 rounded border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">
-                {error}
+            {exportMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-md border border-cd-border bg-cd-surface py-1 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => void handleExport("pdf")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
+                  PDF Report (.pdf)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("risk-pdf")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
+                  Risk Assessment PDF (.pdf)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("audit-pdf")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileText className="h-3.5 w-3.5 text-cd-gold" />
+                  Audit Trail PDF (.pdf)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("docx")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-gold" />
+                  Word Document (.docx)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("md")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileText className="h-3.5 w-3.5 text-cd-platinum" />
+                  Markdown (.md)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("json")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 text-cd-platinum" />
+                  Structured JSON (.json)
+                </button>
+                <div className="my-1 border-t border-cd-border" role="separator" />
+                <button
+                  type="button"
+                  onClick={() => void handleExport("csv")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />
+                  Evidence CSV (.csv)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("risks-csv")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />
+                  Risk Register CSV (.csv)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("gaps-csv")}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-cd-ivory hover:bg-cd-elevated hover:text-cd-gold"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-cd-platinum" />
+                  Compliance Gaps CSV (.csv)
+                </button>
               </div>
             )}
           </div>
-        </section>
+        </div>
+      </header>
 
-        {/* Right Main Content: Generated Technical File */}
-        <section className="space-y-4 lg:col-span-8">
-          {result ? (
-            <>
-              {/* Metrics Summary Row */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-3">
-                  <div className="text-[11px] text-[#AAB7C8]">File ID</div>
-                  <div className="mt-1 font-mono text-sm font-semibold text-[#C8A96B]">
-                    {result.technicalFile.file_id}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-3">
-                  <div className="text-[11px] text-[#AAB7C8]">Events Processed</div>
-                  <div className="mt-1 text-lg font-bold text-[#F4F3EF]">
-                    {String(stats.total_events ?? 0)}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-3">
-                  <div className="text-[11px] text-[#AAB7C8]">Oversight Actions</div>
-                  <div className="mt-1 text-lg font-bold text-[#D9E0E8]">
-                    {String(stats.oversight_actions ?? 0)}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-3">
-                  <div className="text-[11px] text-[#AAB7C8]">Risk Flags</div>
-                  <div className="mt-1 text-lg font-bold text-[#C8A96B]">
-                    {String(stats.risk_flags ?? 0)}
-                  </div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+        {notice && (
+          <div
+            role="status"
+            className="mb-6 border-b border-cd-gold/40 pb-2 text-xs text-cd-gold"
+          >
+            {notice}
+          </div>
+        )}
+        {result && error && view !== "pipeline" && (
+          <div
+            role="alert"
+            className="mb-6 flex items-center justify-between gap-4 rounded-md border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="shrink-0 underline hover:opacity-80"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {!result ? (
+          <div className="space-y-4 py-16">
+            {error ? (
+              <div className="max-w-lg rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
+                {error}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="h-8 w-72 rounded bg-cd-surface" />
+                <div className="h-4 w-96 rounded bg-cd-surface" />
+                <div className="mt-8 grid grid-cols-5 gap-6">
+                  <div className="h-20 rounded bg-cd-surface" />
+                  <div className="h-20 rounded bg-cd-surface" />
+                  <div className="h-20 rounded bg-cd-surface" />
+                  <div className="h-20 rounded bg-cd-surface" />
+                  <div className="h-20 rounded bg-cd-surface" />
                 </div>
               </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {view === "overview" && (
+              <OverviewView
+                technicalFile={result.technicalFile}
+                articleCoverage={result.articleCoverage}
+                ingestionReport={result.ingestionReport}
+                frameworks={result.frameworks}
+                risks={result.risks}
+                snapshots={snapshots}
+                workspaces={workspaces}
+                activeWorkspaceId={activeWorkspaceId}
+                signatureEnvelope={signatureEnvelope}
+                onSaveWorkspace={handleSaveWorkspace}
+                onNewWorkspace={handleNewWorkspace}
+                onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
+                onDeleteWorkspace={deleteWorkspace}
+                onExportWorkspaces={exportWorkspaces}
+                onImportWorkspaces={(file) => void importWorkspaces(file)}
+                onUpdateSignature={setSignatureEnvelope}
+                onSaveSnapshot={handleSaveSnapshot}
+                onRestoreSnapshot={handleRestoreSnapshot}
+                onDeleteSnapshot={handleDeleteSnapshot}
+                onJumpToEvidence={(filter) => {
+                  setEvidenceFilter(filter ?? "");
+                  setView("evidence");
+                }}
+                onJumpToFile={(sectionId) => {
+                  setFocusedSectionId(sectionId);
+                  setView("file");
+                }}
+                onJumpToPipeline={() => setView("pipeline")}
+                onJumpToRisk={() => setView("risk")}
+              />
+            )}
 
-              {/* Navigation Tabs */}
-              <div className="flex flex-wrap gap-2 border-b border-[#252F3D] pb-2">
-                {[
-                  { id: "sections" as const, label: `Annex IV Sections (${result.technicalFile.sections.length})` },
-                  {
-                    id: "evidence" as const,
-                    label: `Evidence Packet (${result.technicalFile.evidence_packet?.items.length ?? 0})`,
-                  },
-                  { id: "events" as const, label: `Normalized Events (${result.events.length})` },
-                  { id: "markdown" as const, label: "Markdown Report" },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`rounded px-3 py-1.5 text-xs font-medium transition ${
-                      activeTab === tab.id
-                        ? "bg-[#C8A96B] text-[#030509]"
-                        : "border border-[#252F3D] bg-[#101827] text-[#AAB7C8] hover:text-[#F4F3EF]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+            {view === "pipeline" && (
+              <PipelineView
+                systemName={systemName}
+                systemVersion={systemVersion}
+                provider={provider}
+                intendedPurpose={intendedPurpose}
+                tracesText={tracesText}
+                formatHint={formatHint}
+                redactIdentifiers={redactIdentifiers}
+                loading={loading}
+                error={error}
+                presets={presets}
+                activePresetId={activePresetId}
+                policyRules={result.policyRules}
+                ingestionReport={result.ingestionReport}
+                events={result.events}
+                onChangeMeta={(field, value) => {
+                  if (field === "systemName") setSystemName(value);
+                  if (field === "systemVersion") setSystemVersion(value);
+                  if (field === "provider") setProvider(value);
+                  if (field === "intendedPurpose") setIntendedPurpose(value);
+                }}
+                onChangeTraces={setTracesText}
+                onChangeFormatHint={setFormatHint}
+                onToggleRedact={setRedactIdentifiers}
+                onSelectPreset={(id) => void handleSelectPreset(id)}
+                onUploadFile={(file) => void handleUploadFile(file)}
+                onGenerate={() => void runGenerate({ switchToOverview: true })}
+              />
+            )}
 
-              {/* Tab Content */}
-              {activeTab === "sections" && (
-                <div className="space-y-3">
-                  {result.technicalFile.sections.map((sec) => {
-                    const pct = Math.round(sec.completeness * 100);
-                    return (
-                      <article
-                        key={sec.section_id}
-                        className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-[#F4F3EF]">{sec.title}</h3>
-                          <span className="font-mono text-xs font-semibold text-[#C8A96B]">
-                            {pct}% completeness
-                          </span>
-                        </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[#101827]">
-                          <div
-                            className="h-full bg-[#C8A96B]"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <pre className="mt-3 whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#D9E0E8]">
-                          {sec.content}
-                        </pre>
-                        {sec.gaps.length > 0 && (
-                          <div className="mt-3 rounded border border-[#252F3D] bg-[#101827] p-2.5">
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#C8A96B]">
-                              <AlertTriangle className="h-3.5 w-3.5" />
-                              Identified Documentation Gaps
-                            </div>
-                            <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-[#AAB7C8]">
-                              {sec.gaps.map((g, idx) => (
-                                <li key={idx}>{g}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
+            {view === "evidence" && (
+              <EvidenceView
+                key={evidenceFilter || "all-evidence"}
+                technicalFile={result.technicalFile}
+                events={result.events}
+                mappings={result.mappings}
+                oversightNotes={oversightNotes}
+                oversightDecisions={oversightDecisions}
+                onUpdateOversightNote={(eventId, note) =>
+                  setOversightNotes((prev) => ({ ...prev, [eventId]: note }))
+                }
+                onRecordOversightDecision={handleRecordOversightDecision}
+                initialFilter={evidenceFilter}
+                onSelectEvent={(event, mapping) => setInspected({ event, mapping })}
+              />
+            )}
 
-              {activeTab === "evidence" && result.technicalFile.evidence_packet && (
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-4 text-xs text-[#AAB7C8]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        Packet ID:{" "}
-                        <strong className="font-mono text-[#C8A96B]">
-                          {result.technicalFile.evidence_packet.packet_id}
-                        </strong>
-                      </span>
-                      <span>
-                        Period: {result.technicalFile.evidence_packet.period_start ?? "N/A"} →{" "}
-                        {result.technicalFile.evidence_packet.period_end ?? "N/A"}
-                      </span>
-                    </div>
-                  </div>
+            {view === "risk" && (
+              <RiskAnalyticsView
+                technicalFile={result.technicalFile}
+                workspaces={workspaces}
+                risks={result.risks}
+                analytics={result.analytics}
+                thresholds={thresholds}
+                applyingThresholds={loading}
+                onUpdateRisk={handleUpdateRisk}
+                onAddRisk={handleAddRisk}
+                onApplyThresholds={(nextThresholds) => {
+                  setThresholds(nextThresholds);
+                  void runGenerate({ thresholds: nextThresholds });
+                  setNotice("Updated analytics alert thresholds");
+                }}
+              />
+            )}
 
-                  {result.technicalFile.evidence_packet.items.map((item) => (
-                    <div
-                      key={item.item_id}
-                      className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-[#C8A96B]">{item.title}</h3>
-                        <span className="font-mono text-[11px] text-[#AAB7C8]">
-                          SHA-256: {item.integrity_hash}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-[#D9E0E8]">{item.summary}</p>
-                      <div className="mt-2 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                        <div className="rounded border border-[#252F3D] bg-[#101827] p-2">
-                          <span className="font-semibold text-[#AAB7C8]">AI Act Articles: </span>
-                          <span className="text-[#F4F3EF]">{item.articles.join(", ")}</span>
-                        </div>
-                        <div className="rounded border border-[#252F3D] bg-[#101827] p-2">
-                          <span className="font-semibold text-[#AAB7C8]">Annex IV: </span>
-                          <span className="text-[#F4F3EF]">{item.annex_sections.join(", ")}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activeTab === "events" && (
-                <div className="space-y-3">
-                  <input
-                    type="text"
-                    value={eventFilter}
-                    onChange={(e) => setEventFilter(e.target.value)}
-                    placeholder="Filter events by ID, category, source, or message..."
-                    className="w-full rounded border border-[#252F3D] bg-[#080F1D] px-3 py-2 text-xs text-[#F4F3EF] focus:border-[#C8A96B] focus:outline-none"
-                  />
-                  <div className="overflow-x-auto rounded-lg border border-[#252F3D] bg-[#080F1D]">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#252F3D] bg-[#101827] text-[#C8A96B]">
-                        <tr>
-                          <th className="px-3 py-2">Event ID</th>
-                          <th className="px-3 py-2">Category</th>
-                          <th className="px-3 py-2">Severity</th>
-                          <th className="px-3 py-2">Source</th>
-                          <th className="px-3 py-2">AI Act Articles</th>
-                          <th className="px-3 py-2">Message</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#252F3D]">
-                        {filteredEvents.map((ev) => {
-                          const mapping = mappingByEventId.get(ev.event_id);
-                          return (
-                            <tr key={ev.event_id} className="hover:bg-[#101827]/60">
-                              <td className="px-3 py-2 font-mono text-[#D9E0E8]">{ev.event_id}</td>
-                              <td className="px-3 py-2 text-[#C8A96B]">{ev.category}</td>
-                              <td className="px-3 py-2 text-[#AAB7C8]">{ev.severity}</td>
-                              <td className="px-3 py-2 text-[#AAB7C8]">{ev.source}</td>
-                              <td className="px-3 py-2 text-[#D9E0E8]">
-                                {mapping?.articles.map((a) => a.split("–")[0].trim()).join(", ")}
-                              </td>
-                              <td className="px-3 py-2 text-[#F4F3EF]">{ev.message}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === "markdown" && (
-                <div className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-4">
-                  <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap font-mono text-xs text-[#D9E0E8]">
-                    {result.markdown}
-                  </pre>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="flex h-64 items-center justify-center rounded-lg border border-[#252F3D] bg-[#080F1D] text-sm text-[#AAB7C8]">
-              <Layers className="mr-2 h-4 w-4 text-[#C8A96B]" />
-              Loading sample traces and generating technical file...
-            </div>
-          )}
-
-          <footer className="rounded-lg border border-[#252F3D] bg-[#080F1D] p-3 text-[11px] text-[#AAB7C8]">
-            <div className="flex items-center gap-1.5 font-semibold text-[#C8A96B]">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              CLOUD DYNASTY — Built on Vision. United by Purpose. Defined by Infinity.
-            </div>
-            <p className="mt-1">
-              Note: Generates a structured starting point for EU AI Act Article 11 / Annex IV
-              documentation from runtime traces. Does not constitute legal advice or a signed EU
-              Declaration of Conformity.
-            </p>
-          </footer>
-        </section>
+            {view === "file" && (
+              <TechnicalFileView
+                technicalFile={result.technicalFile}
+                markdown={liveMarkdown}
+                initialSectionId={focusedSectionId}
+                onUpdateSection={handleUpdateSection}
+              />
+            )}
+          </>
+        )}
       </main>
+
+      <footer className="border-t border-cd-border bg-cd-canvas">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-3 px-6 py-5 text-xs text-cd-platinum sm:flex-row sm:items-center">
+          <span>Cloud Dynasty · Built on Vision. United by Purpose. Defined by Infinity.</span>
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <span className="max-w-xl sm:text-right">
+              Generates a structured EU AI Act Article 11 / Annex IV starting point from runtime
+              traces; does not constitute legal advice or a signed declaration of conformity.
+            </span>
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-cd-border bg-cd-surface px-2.5 py-1.5 text-xs font-medium text-cd-silver whitespace-nowrap transition-colors hover:border-cd-gold hover:text-cd-ivory"
+            >
+              {theme === "dark" ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-cd-gold" />
+                  Light mode
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-cd-gold" />
+                  Dark mode
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {inspected && (
+        <EventInspectorModal
+          event={inspected.event}
+          mapping={inspected.mapping}
+          redacted={result?.technicalFile.evidence_packet?.redacted}
+          onClose={() => setInspected(null)}
+        />
+      )}
     </div>
   );
 }
