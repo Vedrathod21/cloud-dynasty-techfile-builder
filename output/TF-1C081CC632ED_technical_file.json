@@ -1,0 +1,460 @@
+{
+  "file_id": "TF-1C081CC632ED",
+  "system_name": "Aether Decision Engine",
+  "system_version": "2.3.2",
+  "provider": "Cloud Dynasty Labs",
+  "intended_purpose": "High-risk decision-support system for credit and risk assessment; generates recommendations subject to mandatory human oversight.",
+  "generated_at": "2026-12-28T18:00:37.789268",
+  "sections": [
+    {
+      "section_id": "S1",
+      "annex_ref": "1. General description of the AI system",
+      "title": "1. General description of the AI system",
+      "content": "**System name:** Aether Decision Engine\n**Provider:** Cloud Dynasty Labs\n**Version(s) observed in traces:** v2.3.1, v2.3.2\n**Intended purpose:** High-risk decision-support system for credit and risk assessment; generates recommendations subject to mandatory human oversight.\n\n**Components / services observed emitting traces:** audit-logger, auth-service, data-gateway, deployment-service, health-monitor, inference-service, metrics-collector, oversight-console, risk-engine, security-monitor\n\nThis section is partially auto-populated from runtime traces. Full description of interaction with external hardware/software, market forms, target hardware, UI description and deployer instructions must be completed by the provider.",
+      "evidence_refs": [
+        "EV-2C3D2523"
+      ],
+      "completeness": 0.85,
+      "gaps": [
+        "Full user-interface screenshots and hardware photos require manual attachment."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789126"
+    },
+    {
+      "section_id": "S2",
+      "annex_ref": "2. Detailed description of elements and development process",
+      "title": "2. Detailed description of elements and development process",
+      "content": "Runtime traces provide limited insight into development process.\n\n**Model / component versions observed:** v2.3.1, v2.3.2\n**Update / lifecycle events recorded:** 1\n\nProvider must supply:\n- Development methods and steps (including third-party pre-trained systems)\n- Design specifications, algorithms, key design choices and trade-offs\n- System architecture and computational resources\n- Data requirements, training/validation/test datasets and governance\n- Human oversight design measures (Article 14)\n- Cybersecurity measures (Article 15)",
+      "evidence_refs": [
+        "EV-65AB846F"
+      ],
+      "completeness": 0.55,
+      "gaps": [
+        "Full design specifications, training methodology and data sheets require provider input.",
+        "Third-party model provenance must be supplied separately."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789139"
+    },
+    {
+      "section_id": "S3",
+      "annex_ref": "3. Monitoring, functioning and control",
+      "title": "3. Monitoring, functioning and control",
+      "content": "**Automatic logging capability (Article 12):** Demonstrated by 15 recorded events.\n**Human oversight actions observed:** 3\n**Error / critical events:** 1\n**Risk signals raised:** 3\n\nLogging capabilities enable:\n- Identification of situations that may present a risk (Article 79) or substantial modification\n- Support for post-market monitoring (Article 72)\n- Monitoring of system operation by deployers (Article 26)\n\nEvidence packet contains aggregated operational logs, oversight actions, performance metrics and risk signals suitable for reviewer inspection.",
+      "evidence_refs": [
+        "EV-86A554AF",
+        "EV-407F8EF2",
+        "EV-DFF86DAA",
+        "EV-65AB846F",
+        "EV-CE5A4159",
+        "EV-2C3D2523"
+      ],
+      "completeness": 0.9,
+      "gaps": [
+        "Detailed capability/limitation statements for specific demographic groups require additional analysis."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789154"
+    },
+    {
+      "section_id": "S4",
+      "annex_ref": "4. Appropriateness of performance metrics",
+      "title": "4. Appropriateness of performance metrics",
+      "content": "**Observed runtime metrics (from traces):**\n\n- accuracy: n=1, mean=0.9430, min=0.9430, max=0.9430\n- confidence: n=3, mean=0.8200, min=0.6700, max=0.9100\n- error_rate: n=1, mean=0.0570, min=0.0570, max=0.0570\n- latency_ms: n=4, mean=1372.9250, min=138.2000, max=5001.0000\n- throughput: n=1, mean=128.4000, min=128.4000, max=128.4000\n\nProvider must declare the levels of accuracy and relevant accuracy metrics in the instructions for use (Article 15(3)) and justify their appropriateness for the intended purpose (Annex IV §4).",
+      "evidence_refs": [
+        "EV-86A554AF"
+      ],
+      "completeness": 0.7,
+      "gaps": [
+        "Justification of metric choice relative to intended purpose must be validated by domain experts."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789183"
+    },
+    {
+      "section_id": "S5",
+      "annex_ref": "5. Risk management system (Article 9)",
+      "title": "5. Risk management system (Article 9)",
+      "content": "**Risk-related events observed in period:** 5\n\nRuntime traces contribute to continuous risk monitoring. A complete Article 9 risk management system description must include:\n- Known and reasonably foreseeable risks to health, safety and fundamental rights\n- Risk estimation and evaluation\n- Risk management measures and residual risk\n- Testing and validation under real-world conditions\n- Iterative update of the risk management system\n\nEvidence items of type risk_signal, security_event and error provide supporting operational data.",
+      "evidence_refs": [
+        "EV-DFF86DAA",
+        "EV-CE5A4159"
+      ],
+      "completeness": 0.65,
+      "gaps": [
+        "Full Article 9 risk management system description (identification, evaluation, mitigation, residual risk) requires dedicated risk documentation."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789195"
+    },
+    {
+      "section_id": "S6",
+      "annex_ref": "6. Lifecycle changes",
+      "title": "6. Lifecycle changes",
+      "content": "**Lifecycle / update events recorded:** 1\n**Versions observed:** v2.3.1, v2.3.2\n\nProvider must maintain a complete log of relevant changes made throughout the system lifecycle, including substantial modifications that may require a new conformity assessment.",
+      "evidence_refs": [
+        "EV-65AB846F"
+      ],
+      "completeness": 0.75,
+      "gaps": [
+        "Complete change log and impact assessment for substantial modifications required."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789208"
+    },
+    {
+      "section_id": "S7",
+      "annex_ref": "7. Applied standards and specifications",
+      "title": "7. Applied standards and specifications",
+      "content": "Standards and technical specifications applied (to be completed by provider):\n- No harmonised standards automatically detected from runtime traces.\n- Provider must list applied standards (e.g. ISO/IEC 23894, ISO/IEC 42001, sectoral norms) or describe alternative solutions meeting Chapter III Section 2 requirements.",
+      "evidence_refs": [],
+      "completeness": 0.15,
+      "gaps": [
+        "Provider declaration of applied standards is mandatory."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789212"
+    },
+    {
+      "section_id": "S8",
+      "annex_ref": "8. EU declaration of conformity",
+      "title": "8. EU declaration of conformity",
+      "content": "EU Declaration of Conformity (Article 47) – to be issued by the provider after conformity assessment.\nThis technical file supports the declaration. The declaration itself is a separate legal instrument.",
+      "evidence_refs": [],
+      "completeness": 0.1,
+      "gaps": [
+        "Signed EU Declaration of Conformity required."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789218"
+    },
+    {
+      "section_id": "S9",
+      "annex_ref": "9. Post-market monitoring plan",
+      "title": "9. Post-market monitoring plan",
+      "content": "Runtime traces and the generated evidence packet form a practical foundation for post-market monitoring (Article 72). Continuous collection of operational logs, performance metrics, human oversight actions and risk signals enables detection of performance drift, emerging risks and the need for corrective action.\n\nProvider / deployer must formalise the post-market monitoring plan, reporting channels to authorities, and retention of logs (minimum six months under Articles 19 and 26).",
+      "evidence_refs": [
+        "EV-86A554AF",
+        "EV-407F8EF2",
+        "EV-DFF86DAA",
+        "EV-65AB846F",
+        "EV-CE5A4159",
+        "EV-2C3D2523"
+      ],
+      "completeness": 0.6,
+      "gaps": [
+        "Formal post-market monitoring plan (Article 72) and reporting procedures must be documented."
+      ],
+      "last_updated": "2026-12-28T18:00:37.789251"
+    }
+  ],
+  "evidence_packet": {
+    "packet_id": "PKT-D8F415A45D",
+    "system_name": "Aether Decision Engine",
+    "system_version": "2.3.2",
+    "provider": "Cloud Dynasty Labs",
+    "generated_at": "2026-12-28T18:00:37.789085",
+    "period_start": "2026-12-28T08:12:01Z",
+    "period_end": "2026-12-28T09:30:00Z",
+    "items": [
+      {
+        "item_id": "EV-86A554AF",
+        "title": "Performance Metric Evidence (5 events)",
+        "category": "performance_metric",
+        "articles": [
+          "Annex IV – Technical File Elements",
+          "Article 11 – Technical Documentation (Annex IV)",
+          "Article 12 – Record-keeping",
+          "Article 15 – Accuracy, Robustness & Cybersecurity",
+          "Article 9 – Risk Management"
+        ],
+        "annex_sections": [
+          "2. Detailed description of elements and development process",
+          "3. Monitoring, functioning and control",
+          "4. Appropriateness of performance metrics",
+          "5. Risk management system (Article 9)"
+        ],
+        "summary": "Aggregated 5 runtime events of type 'performance_metric' mapped to AI Act requirements.",
+        "details": {
+          "count": 5,
+          "sample_messages": [
+            "Model inference completed for session S-8842",
+            "Inference for high-stakes case",
+            "Timeout during model call – fallback activated",
+            "Batch accuracy evaluation completed",
+            "Normal inference completed"
+          ],
+          "severities": {
+            "info": 4,
+            "error": 1
+          },
+          "sources": [
+            "inference-service",
+            "metrics-collector"
+          ],
+          "human_actions": [],
+          "metrics_summary": {
+            "latency_ms": {
+              "count": 4,
+              "mean": 1372.925,
+              "min": 138.2,
+              "max": 5001.0
+            },
+            "confidence": {
+              "count": 3,
+              "mean": 0.82,
+              "min": 0.67,
+              "max": 0.91
+            },
+            "accuracy": {
+              "count": 1,
+              "mean": 0.943,
+              "min": 0.943,
+              "max": 0.943
+            },
+            "error_rate": {
+              "count": 1,
+              "mean": 0.057,
+              "min": 0.057,
+              "max": 0.057
+            },
+            "throughput": {
+              "count": 1,
+              "mean": 128.4,
+              "min": 128.4,
+              "max": 128.4
+            }
+          }
+        },
+        "source_events": [
+          "evt-001",
+          "evt-003",
+          "evt-006",
+          "evt-007",
+          "evt-012"
+        ],
+        "generated_at": "2026-12-28T18:00:37.788855",
+        "integrity_hash": "455b8b90d9c7b6ce"
+      },
+      {
+        "item_id": "EV-407F8EF2",
+        "title": "Oversight Action Evidence (3 events)",
+        "category": "oversight_action",
+        "articles": [
+          "Annex IV – Technical File Elements",
+          "Article 12 – Record-keeping",
+          "Article 14 – Human Oversight"
+        ],
+        "annex_sections": [
+          "2. Detailed description of elements and development process",
+          "3. Monitoring, functioning and control"
+        ],
+        "summary": "Aggregated 3 runtime events of type 'oversight_action' mapped to AI Act requirements.",
+        "details": {
+          "count": 3,
+          "sample_messages": [
+            "Human reviewer examined output",
+            "Operator overrode model recommendation",
+            "Emergency stop triggered by supervisor"
+          ],
+          "severities": {
+            "info": 2,
+            "warning": 1
+          },
+          "sources": [
+            "oversight-console"
+          ],
+          "human_actions": [
+            "approve",
+            "override",
+            "stop"
+          ],
+          "metrics_summary": {}
+        },
+        "source_events": [
+          "evt-002",
+          "evt-004",
+          "evt-010"
+        ],
+        "generated_at": "2026-12-28T18:00:37.788913",
+        "integrity_hash": "2c8b9b2c89c49e9b"
+      },
+      {
+        "item_id": "EV-DFF86DAA",
+        "title": "Security Event Evidence (2 events)",
+        "category": "security_event",
+        "articles": [
+          "Article 12 – Record-keeping",
+          "Article 15 – Accuracy, Robustness & Cybersecurity",
+          "Article 9 – Risk Management"
+        ],
+        "annex_sections": [
+          "2. Detailed description of elements and development process",
+          "5. Risk management system (Article 9)"
+        ],
+        "summary": "Aggregated 2 runtime events of type 'security_event' mapped to AI Act requirements.",
+        "details": {
+          "count": 2,
+          "sample_messages": [
+            "Anomalous input pattern detected – possible adversarial probe",
+            "Access control check passed for deployer role"
+          ],
+          "severities": {
+            "warning": 1,
+            "info": 1
+          },
+          "sources": [
+            "auth-service",
+            "security-monitor"
+          ],
+          "human_actions": [],
+          "metrics_summary": {}
+        },
+        "source_events": [
+          "evt-005",
+          "evt-011"
+        ],
+        "generated_at": "2026-12-28T18:00:37.788947",
+        "integrity_hash": "9f2985674114714d"
+      },
+      {
+        "item_id": "EV-65AB846F",
+        "title": "Lifecycle Change Evidence (1 events)",
+        "category": "lifecycle_change",
+        "articles": [
+          "Annex IV – Technical File Elements",
+          "Article 11 – Technical Documentation (Annex IV)",
+          "Article 9 – Risk Management"
+        ],
+        "annex_sections": [
+          "2. Detailed description of elements and development process",
+          "6. Lifecycle changes"
+        ],
+        "summary": "Aggregated 1 runtime events of type 'lifecycle_change' mapped to AI Act requirements.",
+        "details": {
+          "count": 1,
+          "sample_messages": [
+            "Canary deployment of model v2.3.2 started"
+          ],
+          "severities": {
+            "info": 1
+          },
+          "sources": [
+            "deployment-service"
+          ],
+          "human_actions": [],
+          "metrics_summary": {}
+        },
+        "source_events": [
+          "evt-008"
+        ],
+        "generated_at": "2026-12-28T18:00:37.788975",
+        "integrity_hash": "07de0d58f240492e"
+      },
+      {
+        "item_id": "EV-CE5A4159",
+        "title": "Risk Signal Evidence (1 events)",
+        "category": "risk_signal",
+        "articles": [
+          "Article 12 – Record-keeping",
+          "Article 15 – Accuracy, Robustness & Cybersecurity",
+          "Article 9 – Risk Management"
+        ],
+        "annex_sections": [
+          "3. Monitoring, functioning and control",
+          "5. Risk management system (Article 9)"
+        ],
+        "summary": "Aggregated 1 runtime events of type 'risk_signal' mapped to AI Act requirements.",
+        "details": {
+          "count": 1,
+          "sample_messages": [
+            "Elevated false-positive rate detected on demographic subgroup B"
+          ],
+          "severities": {
+            "warning": 1
+          },
+          "sources": [
+            "risk-engine"
+          ],
+          "human_actions": [],
+          "metrics_summary": {}
+        },
+        "source_events": [
+          "evt-009"
+        ],
+        "generated_at": "2026-12-28T18:00:37.788998",
+        "integrity_hash": "e395b522b7500cdd"
+      },
+      {
+        "item_id": "EV-2C3D2523",
+        "title": "General Log Evidence (3 events)",
+        "category": "general_log",
+        "articles": [
+          "Annex IV – Technical File Elements",
+          "Article 11 – Technical Documentation (Annex IV)",
+          "Article 12 – Record-keeping",
+          "Article 15 – Accuracy, Robustness & Cybersecurity"
+        ],
+        "annex_sections": [
+          "1. General description of the AI system",
+          "2. Detailed description of elements and development process",
+          "3. Monitoring, functioning and control"
+        ],
+        "summary": "Aggregated 3 runtime events of type 'general_log' mapped to AI Act requirements.",
+        "details": {
+          "count": 3,
+          "sample_messages": [
+            "Daily audit snapshot generated",
+            "Feature store query for inference batch",
+            "All services healthy – CPU 42%, memory 61%"
+          ],
+          "severities": {
+            "info": 3
+          },
+          "sources": [
+            "audit-logger",
+            "data-gateway",
+            "health-monitor"
+          ],
+          "human_actions": [],
+          "metrics_summary": {}
+        },
+        "source_events": [
+          "evt-013",
+          "evt-014",
+          "evt-015"
+        ],
+        "generated_at": "2026-12-28T18:00:37.789024",
+        "integrity_hash": "d4c6e53915f7edb7"
+      }
+    ],
+    "summary_stats": {
+      "total_events": 15,
+      "evidence_items": 6,
+      "categories": {
+        "inference": 3,
+        "human_oversight": 2,
+        "override": 1,
+        "security": 2,
+        "error": 1,
+        "performance": 1,
+        "model_update": 1,
+        "risk_signal": 1,
+        "audit": 1,
+        "data_access": 1,
+        "system_health": 1
+      },
+      "severity_distribution": {
+        "info": 11,
+        "warning": 3,
+        "error": 1
+      },
+      "oversight_actions": 3,
+      "risk_flags": 3,
+      "unique_model_versions": [
+        "v2.3.2",
+        "v2.3.1"
+      ]
+    },
+    "brand": "CLOUD DYNASTY — TECHFILE BUILDER"
+  },
+  "metadata": {
+    "event_count": 15,
+    "mapping_count": 15,
+    "generator": "TECHFILE BUILDER v1.0.0",
+    "brand": "CLOUD DYNASTY"
+  }
+}
